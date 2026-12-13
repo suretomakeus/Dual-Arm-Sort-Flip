@@ -1,0 +1,370 @@
+{
+  "enable_noise": true,
+  "trials": [
+    {
+      "initial_parcel_z_alignment": 0.9884213477819483,
+      "mode": "reset",
+      "seed": 101,
+      "reset_info": {
+        "stage_id": 2,
+        "seed": 101,
+        "is_flipped": false
+      },
+      "controller_success": true,
+      "evaluation_success": true,
+      "success": true,
+      "message": "SUCCESS: cylinder, handed-over bar, and upright parcel are inside the bin",
+      "wall_seconds": 13.66,
+      "simulation_seconds": 52.66000000001839,
+      "metrics": {
+        "objects": {
+          "obj_cylinder": {
+            "position": [
+              -0.1230797110567288,
+              0.2873137623844535,
+              0.8044919374587891
+            ],
+            "bin_relative": [
+              -0.1346498980213214,
+              -0.031325514927388796,
+              -0.00504406806060492
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bar": {
+            "position": [
+              0.14698330591762448,
+              0.3302461819320053,
+              0.784482064568822
+            ],
+            "bin_relative": [
+              0.13769857245035505,
+              -0.006752447565597836,
+              -0.025046462685767313
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bigbox": {
+            "position": [
+              0.013232321489296352,
+              0.3222467428617244,
+              0.8044020383348026
+            ],
+            "bin_relative": [
+              0.0037120867729184205,
+              -0.005688725498272635,
+              -0.005131333587593667
+            ],
+            "contained": true,
+            "upright": true
+          }
+        },
+        "home_max_joint_error_rad": {
+          "left": 2.4724666758402236e-13,
+          "right": 3.3728575488112256e-13
+        },
+        "lid_handover_error_m": 0.00025629305299766414,
+        "airborne_dual_contacts": {
+          "bar": true,
+          "parcel": true,
+          "parcel_sideways": false,
+          "peak_parcel_z_m": 1.0059211552977763
+        }
+      }
+    },
+    {
+      "initial_parcel_z_alignment": -0.993472917976025,
+      "mode": "reset",
+      "seed": 202,
+      "reset_info": {
+        "stage_id": 2,
+        "seed": 202,
+        "is_flipped": true
+      },
+      "controller_success": true,
+      "evaluation_success": true,
+      "success": true,
+      "message": "SUCCESS: cylinder, handed-over bar, and upright parcel are inside the bin",
+      "wall_seconds": 15.63,
+      "simulation_seconds": 63.790000000031995,
+      "metrics": {
+        "objects": {
+          "obj_cylinder": {
+            "position": [
+              -0.10279453371148607,
+              0.28528381868237496,
+              0.8044925880339299
+            ],
+            "bin_relative": [
+              -0.13281417680840035,
+              -0.0410010534510773,
+              -0.0050440624519090815
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bar": {
+            "position": [
+              0.16621640978855878,
+              0.31931646722936136,
+              0.7844811060641933
+            ],
+            "bin_relative": [
+              0.136886179966405,
+              -0.012944149792209265,
+              -0.025046462636682486
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bigbox": {
+            "position": [
+              0.03372623964760073,
+              0.32926065417136163,
+              0.8044023558244676
+            ],
+            "bin_relative": [
+              0.004648338949686173,
+              -6.279621851892282e-05,
+              -0.005131333631946802
+            ],
+            "contained": true,
+            "upright": true
+          }
+        },
+        "home_max_joint_error_rad": {
+          "left": 2.44804176929847e-13,
+          "right": 3.447242491461111e-13
+        },
+        "lid_handover_error_m": 0.00034981903678371525,
+        "airborne_dual_contacts": {
+          "bar": true,
+          "parcel": true,
+          "parcel_sideways": true,
+          "peak_parcel_z_m": 1.0288435067882833
+        }
+      }
+    },
+    {
+      "initial_parcel_z_alignment": -0.9944873539828792,
+      "mode": "reset",
+      "seed": 303,
+      "reset_info": {
+        "stage_id": 2,
+        "seed": 303,
+        "is_flipped": true
+      },
+      "controller_success": true,
+      "evaluation_success": true,
+      "success": true,
+      "message": "SUCCESS: cylinder, handed-over bar, and upright parcel are inside the bin",
+      "wall_seconds": 16.82,
+      "simulation_seconds": 70.16000000001789,
+      "metrics": {
+        "objects": {
+          "obj_cylinder": {
+            "position": [
+              -0.10110399440511185,
+              0.3042952834806117,
+              0.8044909659004924
+            ],
+            "bin_relative": [
+              -0.13241416927279573,
+              -0.040412941947718176,
+              -0.005044533487573069
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bar": {
+            "position": [
+              0.16855799101641117,
+              0.34750488823953307,
+              0.7844824376727011
+            ],
+            "bin_relative": [
+              0.13788408442565608,
+              -0.0013773888578885478,
+              -0.025046462626550536
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bigbox": {
+            "position": [
+              0.034178364826042994,
+              0.3426862578513951,
+              0.8044021657621608
+            ],
+            "bin_relative": [
+              0.003445325778582624,
+              -0.00411719029731212,
+              -0.005131333640148194
+            ],
+            "contained": true,
+            "upright": true
+          }
+        },
+        "home_max_joint_error_rad": {
+          "left": 2.4791280139879746e-13,
+          "right": 3.481659405224491e-13
+        },
+        "lid_handover_error_m": 0.0002911497594774639,
+        "airborne_dual_contacts": {
+          "bar": true,
+          "parcel": true,
+          "parcel_sideways": true,
+          "peak_parcel_z_m": 1.0288498353179785
+        }
+      }
+    },
+    {
+      "initial_parcel_z_alignment": -0.9960615971648756,
+      "mode": "reset",
+      "seed": 404,
+      "reset_info": {
+        "stage_id": 2,
+        "seed": 404,
+        "is_flipped": true
+      },
+      "controller_success": true,
+      "evaluation_success": true,
+      "success": true,
+      "message": "SUCCESS: cylinder, handed-over bar, and upright parcel are inside the bin",
+      "wall_seconds": 17.08,
+      "simulation_seconds": 74.18000000000852,
+      "metrics": {
+        "objects": {
+          "obj_cylinder": {
+            "position": [
+              -0.07489141062573101,
+              0.28727255730154255,
+              0.8044925089959871
+            ],
+            "bin_relative": [
+              -0.13448819891410782,
+              -0.03938294533803772,
+              -0.005044187920017383
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bar": {
+            "position": [
+              0.19762377190844016,
+              0.3291257146504967,
+              0.7844821301241498
+            ],
+            "bin_relative": [
+              0.13875866502071899,
+              -0.0026040504369411297,
+              -0.02504646263915325
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bigbox": {
+            "position": [
+              0.0626295090911449,
+              0.3285593465054303,
+              0.8044023070047566
+            ],
+            "bin_relative": [
+              0.003776471196549972,
+              -0.0006597757397100611,
+              -0.00513133372338742
+            ],
+            "contained": true,
+            "upright": true
+          }
+        },
+        "home_max_joint_error_rad": {
+          "left": 2.446931546273845e-13,
+          "right": 3.5482727867020003e-13
+        },
+        "lid_handover_error_m": 0.0005464776703970977,
+        "airborne_dual_contacts": {
+          "bar": true,
+          "parcel": true,
+          "parcel_sideways": true,
+          "peak_parcel_z_m": 1.02888816834945
+        }
+      }
+    },
+    {
+      "initial_parcel_z_alignment": 0.9948109462921291,
+      "mode": "reset",
+      "seed": 505,
+      "reset_info": {
+        "stage_id": 2,
+        "seed": 505,
+        "is_flipped": false
+      },
+      "controller_success": true,
+      "evaluation_success": true,
+      "success": true,
+      "message": "SUCCESS: cylinder, handed-over bar, and upright parcel are inside the bin",
+      "wall_seconds": 13.19,
+      "simulation_seconds": 52.66000000001839,
+      "metrics": {
+        "objects": {
+          "obj_cylinder": {
+            "position": [
+              -0.08229898632965646,
+              0.3149824974186914,
+              0.8044909711044811
+            ],
+            "bin_relative": [
+              -0.13230253403698594,
+              -0.04156680510561989,
+              -0.005044067344476625
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bar": {
+            "position": [
+              0.18781867424922602,
+              0.35683868147171827,
+              0.7844824381452096
+            ],
+            "bin_relative": [
+              0.13788418601999786,
+              -0.00015578508845812196,
+              -0.025046462632510997
+            ],
+            "contained": true,
+            "upright": true
+          },
+          "obj_bigbox": {
+            "position": [
+              0.05373107922983092,
+              0.35050584382883737,
+              0.8044019957584655
+            ],
+            "bin_relative": [
+              0.003785636270022964,
+              -0.006266704822717944,
+              -0.005131333680903299
+            ],
+            "contained": true,
+            "upright": true
+          }
+        },
+        "home_max_joint_error_rad": {
+          "left": 2.539080057317733e-13,
+          "right": 3.5571545708990016e-13
+        },
+        "lid_handover_error_m": 0.00032360534479591163,
+        "airborne_dual_contacts": {
+          "bar": true,
+          "parcel": true,
+          "parcel_sideways": false,
+          "peak_parcel_z_m": 1.0063885780246649
+        }
+      }
+    }
+  ]
+}
