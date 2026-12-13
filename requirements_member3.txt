@@ -1,0 +1,2 @@
+# Python 3.13 or newer. Use alongside requirements_member1.txt.
+scikit-learn==1.10.0

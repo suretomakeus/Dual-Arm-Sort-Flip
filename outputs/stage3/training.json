@@ -1,0 +1,31 @@
+{
+  "total": 180,
+  "train": 150,
+  "test": 30,
+  "held_out_scene": 42,
+  "positives": 90,
+  "label_order": [
+    "normal",
+    "slip"
+  ],
+  "ml": [
+    [
+      15,
+      0
+    ],
+    [
+      0,
+      15
+    ]
+  ],
+  "threshold": [
+    [
+      15,
+      0
+    ],
+    [
+      4,
+      11
+    ]
+  ]
+}

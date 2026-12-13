@@ -1,0 +1,72 @@
+{
+  "mode": "full",
+  "source": "seam",
+  "seed": 202,
+  "noise": true,
+  "passed": true,
+  "checks": {
+    "controller": true,
+    "pushed": true,
+    "braced": true,
+    "closed_before_lift": true,
+    "both_arms": true,
+    "shipped": true,
+    "lid": true,
+    "cargo": true,
+    "home": true,
+    "friction_restored": true,
+    "bar_aligned": true,
+    "disturbed": true,
+    "closed_loop": true
+  },
+  "message": "SUCCESS: sealed bin delivered",
+  "metrics": {
+    "push_target": "obj_bar",
+    "push_n": 35.86165245804761,
+    "brace_n": 5.097291737167479,
+    "brace_end_n": 0.15695027672479894,
+    "alarm": true,
+    "regrasp": true,
+    "disturbance_s": 22.843999999998218,
+    "alarm_s": 22.867999999998204
+  },
+  "bin_xyz": [
+    -0.0001867832618637621,
+    -0.3618609479682278,
+    0.8095112051517722
+  ],
+  "lid_xyz": [
+    -0.000852871882682601,
+    -0.37240936839205685,
+    0.876998408465486
+  ],
+  "bar_before": [
+    0.1383586133544327,
+    -0.0043108453530625495,
+    -0.025046462590117113
+  ],
+  "bar_after": [
+    0.14025091260612313,
+    -0.05018326564779169,
+    -0.025046462649257455
+  ],
+  "cylinder_before": [
+    -0.13382787346470057,
+    -0.0326514253820139,
+    -0.005044222112085244
+  ],
+  "cylinder_after": [
+    -0.13383258958979477,
+    -0.032650634272832005,
+    -0.005044291475232515
+  ],
+  "max_lift_m": 0.051767615592181404,
+  "dual_contact_s": 3.634,
+  "ee_spacing_range_m": [
+    0.4269590101004248,
+    0.42741727073385966
+  ],
+  "xy_error_m": 0.008141194995994585,
+  "sim_s": 36.10199999999816,
+  "disturbance_s": 0.5
+}

@@ -1,0 +1,71 @@
+{
+  "mode": "no_recovery",
+  "source": "seam",
+  "seed": 101,
+  "noise": true,
+  "passed": false,
+  "checks": {
+    "controller": false,
+    "pushed": true,
+    "braced": true,
+    "closed_before_lift": true,
+    "both_arms": true,
+    "shipped": false,
+    "lid": true,
+    "cargo": true,
+    "home": true,
+    "friction_restored": true,
+    "bar_aligned": true,
+    "disturbed": true
+  },
+  "message": "Step 7: Contact lost: Lost wall contact during transport",
+  "metrics": {
+    "push_target": "obj_bar",
+    "push_n": 37.44247510526391,
+    "brace_n": 5.27222563855981,
+    "brace_end_n": 0.15490235147717996,
+    "alarm": true,
+    "regrasp": false,
+    "disturbance_s": 23.84999999999766,
+    "alarm_s": 23.875999999997646
+  },
+  "bin_xyz": [
+    -0.0009573500743898529,
+    -0.3142518234126175,
+    0.8095105361753668
+  ],
+  "lid_xyz": [
+    0.0025848647010092347,
+    -0.3203376921404602,
+    0.8769987659738244
+  ],
+  "bar_before": [
+    0.1383586133544327,
+    -0.0043108453530625495,
+    -0.025046462590117113
+  ],
+  "bar_after": [
+    0.14058843727009135,
+    -0.05024737291487847,
+    -0.025046462613391825
+  ],
+  "cylinder_before": [
+    -0.13382787346470057,
+    -0.0326514253820139,
+    -0.005044222112085244
+  ],
+  "cylinder_after": [
+    -0.1338310333517013,
+    -0.032649668163913334,
+    -0.005044205243156597
+  ],
+  "max_lift_m": 0.05176748100237022,
+  "dual_contact_s": 2.29,
+  "ee_spacing_range_m": [
+    0.4271999098022345,
+    0.42749191243657486
+  ],
+  "xy_error_m": 0.0557563961531134,
+  "sim_s": 25.901999999996523,
+  "disturbance_s": 0.5
+}
