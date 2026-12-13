@@ -1,0 +1,160 @@
+[
+  {
+    "seed": 303,
+    "stage1": {
+      "stage_id": 1,
+      "seed": 303,
+      "is_flipped": true,
+      "stack_mode": "lid_on_bigbox",
+      "lid_yaw": 1.467
+    },
+    "stage2": "SUCCESS: cylinder, handed-over bar, and upright parcel are inside the bin",
+    "success": true,
+    "motion": {
+      "reseat_attempted": false,
+      "left_both_right_in_order": true,
+      "bar_overlap_ms": 172.0,
+      "peak_parcel_z_m": 1.0288506475879418,
+      "flip_required": true,
+      "flip_sideways": true,
+      "peak_normal_rotation_deg": 179.441,
+      "max_roll_axis_drift_deg": 0.868,
+      "flip_steps": 1152,
+      "flip_steps_missing_pad_contact": 0,
+      "carry_steps": 1230,
+      "carry_steps_missing_pad_contact": 0
+    },
+    "metrics": {
+      "objects": {
+        "obj_cylinder": {
+          "position": [
+            -0.14869119089694496,
+            0.3026318722300761,
+            0.8044909624364652
+          ],
+          "bin_relative": [
+            -0.13324394003319287,
+            -0.03750610422837517,
+            -0.00504411043505109
+          ],
+          "contained": true,
+          "upright": true
+        },
+        "obj_bar": {
+          "position": [
+            0.1218059313443824,
+            0.34499066383566585,
+            0.7844830004410608
+          ],
+          "bin_relative": [
+            0.1383937541752301,
+            -0.003211091429846825,
+            -0.025046462612108602
+          ],
+          "contained": true,
+          "upright": true
+        },
+        "obj_bigbox": {
+          "position": [
+            -0.014250295547273063,
+            0.34021732123397114,
+            0.8044022041151851
+          ],
+          "bin_relative": [
+            0.0022551486607288026,
+            -0.003935022140939683,
+            -0.0051313336019671
+          ],
+          "contained": true,
+          "upright": true
+        }
+      },
+      "home_max_joint_error_rad": {
+        "left": 2.5979218776228663e-13,
+        "right": 3.2662761384472105e-13
+      },
+      "lid_handover_error_m": 0.0029051326733365735,
+      "bin_upright": true,
+      "lid_upright": true
+    }
+  },
+  {
+    "seed": 101,
+    "stage1": {
+      "stage_id": 1,
+      "seed": 101,
+      "is_flipped": false,
+      "stack_mode": "lid_on_bin",
+      "lid_yaw": 0.016
+    },
+    "stage2": "SUCCESS: cylinder, handed-over bar, and upright parcel are inside the bin",
+    "success": true,
+    "motion": {
+      "reseat_attempted": false,
+      "left_both_right_in_order": true,
+      "bar_overlap_ms": 172.0,
+      "peak_parcel_z_m": 1.0080184773748462,
+      "flip_required": false,
+      "flip_sideways": false,
+      "peak_normal_rotation_deg": 0.0,
+      "max_roll_axis_drift_deg": 0.0,
+      "flip_steps": 0,
+      "flip_steps_missing_pad_contact": 0,
+      "carry_steps": 1230,
+      "carry_steps_missing_pad_contact": 0
+    },
+    "metrics": {
+      "objects": {
+        "obj_cylinder": {
+          "position": [
+            -0.10510572088257845,
+            0.2943189066182569,
+            0.8044918766542675
+          ],
+          "bin_relative": [
+            -0.13384254968308582,
+            -0.03254955040557032,
+            -0.005044342356885777
+          ],
+          "contained": true,
+          "upright": true
+        },
+        "obj_bar": {
+          "position": [
+            0.16508148268244965,
+            0.33796652043854253,
+            0.7844823720803034
+          ],
+          "bin_relative": [
+            0.1383895422317098,
+            -0.004332131121202766,
+            -0.025046462654862118
+          ],
+          "contained": true,
+          "upright": true
+        },
+        "obj_bigbox": {
+          "position": [
+            0.030085851988759137,
+            0.33110291055371754,
+            0.8044021969624002
+          ],
+          "bin_relative": [
+            0.003221350208675978,
+            -0.0035097132438650838,
+            -0.005131333621108687
+          ],
+          "contained": true,
+          "upright": true
+        }
+      },
+      "home_max_joint_error_rad": {
+        "left": 2.540190280342358e-13,
+        "right": 3.3928415632544784e-13
+      },
+      "lid_handover_error_m": 0.004911039817956766,
+      "bin_upright": true,
+      "lid_upright": true
+    }
+  }
+]

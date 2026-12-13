@@ -51,7 +51,6 @@ class Motion:
         self.d = d = c.data
         self.m = m = c.model
         self.w = mujoco.MjData(m)
-        self.w.qpos[:] = d.qpos
         self.ids = list(c.arms.values())
         self.q = np.array([d.qpos[i["qpos_adrs"]] for i in self.ids])
 
@@ -94,6 +93,8 @@ class Motion:
                 )
                 d.ctrl[i["act_ids"]] = ctrl
             mujoco.mj_step(m, d)
+            if self.c.monitor_grip:
+                self.c.bilateral()
             if self.c.logger is not None:
                 ru._call_logger(
                     self.c.logger,
@@ -137,6 +138,13 @@ class _Stage2:
         self.disturbance = VisualDisturbance1(seed=config.get("seed"))
         self.step_name = "Stage 2: Perception"
         self.arms = {arm: ru._arm_ids(model, arm) for arm in ("left", "right")}
+        self.parcel_id = model.body("obj_bigbox").id
+        self.pad_arms = {
+            model.body(f"{arm}_g_{side}_pad").id: arm
+            for arm in self.arms
+            for side in ("left", "right")
+        }
+        self.monitor_grip = False
 
     def hold(self, steps=25, uncertainty="NONE"):
         commands = {
@@ -192,6 +200,16 @@ class _Stage2:
                 depth = cv2.medianBlur((total / valid).astype(np.float32), 5)
             if (
                 filtered
+                and "obj_bar" in names
+                and self.perceive_fn is ru.fallback_perceive
+            ):
+                # Preserve green pixels in the shadow of the robot and parcel.
+                hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+                shadow = cv2.inRange(hsv, (48, 105, 32), (86, 255, 69)) > 0
+                rgb = rgb.copy()
+                rgb[shadow] = np.minimum(255, rgb[shadow].astype(int) * 3)
+            if (
+                filtered
                 and "obj_bigbox" in names
                 and self.perceive_fn is ru.fallback_perceive
             ):
@@ -206,16 +224,42 @@ class _Stage2:
                 )
                 tape = (filled > 0) & (hsv[:, :, 0] < 18)
                 rgb[tape] = [190, 55, 220]
-                flat = (filled > 0) & (np.abs(depth - 1.12) < 0.023)
-                depth[flat] = 1.12
-            found = {o["name"]: dict(o) for o in self.perceive_fn(rgb, depth, info)}
+                if not in_bin:
+                    expected_depth = info["cam_pos"][2] - ru.TABLE_Z - 0.08
+                    flat = (filled > 0) & (np.abs(depth - expected_depth) < 0.023)
+                    depth[flat] = expected_depth
+            detections = self.perceive_fn(rgb, depth, info)
+            if detections is None:
+                continue
+            found = {
+                o["name"]: dict(o)
+                for o in detections
+                if isinstance(o, dict) and o.get("name") in names
+            }
             if not all(n in found for n in names):
                 continue
             for name in names:
                 item = found[name]
-                pos = np.array(item["pos"], dtype=float)
+                try:
+                    pos = np.array(item.get("pos"), dtype=float)
+                    yaw = float(
+                        item.get(
+                            "yaw",
+                            np.pi / 2 if name in ("obj_bar", "obj_bigbox") else 0.0,
+                        )
+                    )
+                except (TypeError, ValueError) as exc:
+                    raise Stage2Failure(f"Invalid detection for {name}") from exc
+                if not np.isfinite(yaw):
+                    raise Stage2Failure(f"Invalid yaw for {name}")
+                item["yaw"] = yaw
+                if name == "obj_bigbox" and not isinstance(
+                    item.get("is_flipped"), (bool, np.bool_)
+                ):
+                    raise Stage2Failure("Parcel detection missing boolean is_flipped")
                 if pos.shape != (3,) or not np.isfinite(pos).all():
                     raise Stage2Failure("Invalid detection")
+                measured_z = float(pos[2])
                 if filtered and name in (
                     "obj_cylinder",
                     "obj_bar",
@@ -241,7 +285,12 @@ class _Stage2:
                         pos = ru.pixel_to_world(
                             *item["pixel"], info["cam_pos"][2] - ru.TABLE_Z - top, info
                         )
-                    pos[2] = ru.TABLE_Z + height
+                    # Never project a failed placement onto the bin floor.
+                    if not in_bin and abs(measured_z - ru.TABLE_Z - height) > 0.055:
+                        raise Stage2Failure(
+                            f"{name}: depth inconsistent with the support plane ({measured_z:.3f} m)"
+                        )
+                    pos[2] = measured_z if in_bin else ru.TABLE_Z + height
                 item["pos"] = pos
                 if name in ("obj_bar", "obj_bigbox"):
                     item["yaw"] = float(item.get("yaw", np.pi / 2) % np.pi)
@@ -304,9 +353,13 @@ class _Stage2:
                         contacted.add(finger)
         return len(contacted) == 2
 
-    def pick(self, arm, name, offset=0.0):
-        for _ in range(2):
-            detection = self.observe([name])[name]
+    def pick(self, arm, name, offset=0.0, initial=None):
+        for attempt in range(2):
+            detection = (
+                initial
+                if initial is not None and attempt == 0
+                else self.observe([name])[name]
+            )
             point = detection["pos"].copy()
             yaw = float(detection.get("yaw", 0.0))
             quat = ru.quat_from_z_down(0.0 if name == "obj_cylinder" else yaw)
@@ -315,6 +368,10 @@ class _Stage2:
             point[2] += 0.006
             hover = point + [0, 0, 0.20]
             self.grip(arm, 0.61 if name == "obj_bar" else 1.0)
+            # Keep the wrist clear of the shoulder singularity when crossing
+            # from the home side of the pedestal to a far-out cylinder.
+            if name == "obj_cylinder" and point[0] > 0.35:
+                self.move(arm, np.array([0.30, -0.04, hover[2]]), quat, steps=220)
             self.move(arm, hover, quat)
             self.move(arm, point, quat)
             self.grip(arm, 0.0)
@@ -344,8 +401,9 @@ class _Stage2:
 
     def cylinder(self):
         self.step_name = "Step 2: Right-Arm Cylinder Into Left Slot"
-        self.bin = self.observe(["bin_container"])["bin_container"]
-        bar = self.observe(["obj_bar"])["obj_bar"]
+        scene = self.observe(["bin_container", "obj_bar"])
+        self.bin = scene["bin_container"]
+        bar = scene["obj_bar"]
         if self.bin["pos"][0] - bar["pos"][0] < 0.283:
             # Slide the empty bin a little to give the donor gripper clearance.
             p = self.bin["pos"].copy()
@@ -360,7 +418,12 @@ class _Stage2:
             ):
                 self.move("right", p + offset, q, steps=420)
             self.home()
-            self.bin = self.observe(["bin_container"])["bin_container"]
+            cleared = self.observe(["bin_container", "obj_bar"])
+            self.bin = cleared["bin_container"]
+            if self.bin["pos"][0] - cleared["obj_bar"]["pos"][0] < 0.245:
+                raise Stage2Failure(
+                    "Bar still trapped at the bin wall after clearance maneuver"
+                )
         self.pick("right", "obj_cylinder")
         target, _ = self.bin_target([-0.135, -0.04], 0.04)
         self.place("right", target + [0, 0, 0.089], ru.quat_from_z_down())
@@ -391,9 +454,15 @@ class _Stage2:
 
     def bar(self):
         self.step_name = "Step 3: Left-to-Right Aerial Handover"
-        _, left_quat, yaw = self.pick("left", "obj_bar", offset=-0.055)
+        # Pick the far end if the near end is very close to the parcel.
+        bar = self.observe(["obj_bar"])["obj_bar"]
+        direction = -1 if bar["pos"][1] < 0.25 else 1
+        self.pick("left", "obj_bar", offset=-0.055 * direction, initial=bar)
+        # Present the bar along a consistent axis, including skewed initial poses.
+        yaw = np.pi / 2
+        left_quat = ru.quat_from_z_down(yaw)
         center = ru.get_site_pos(self.model, self.data, "zone_handover") + [0, 0, 0.36]
-        axis = np.array([np.cos(yaw), np.sin(yaw), 0.0])
+        axis = direction * np.array([np.cos(yaw), np.sin(yaw), 0.0])
         left_point = center - 0.055 * axis + [0, 0, 0.006]
         right_point = center + 0.055 * axis + [0, 0, 0.004]
         self.move("left", left_point, left_quat, steps=440)
@@ -409,7 +478,7 @@ class _Stage2:
             raise Stage2Failure("Bar slipped after donor release")
         target, bin_yaw = self.bin_target([0.138, 0.0], 0.02)
         place_yaw = bin_yaw + np.pi / 2
-        place_axis = np.array([np.cos(place_yaw), np.sin(place_yaw), 0.0])
+        place_axis = direction * np.array([np.cos(place_yaw), np.sin(place_yaw), 0.0])
         self.place(
             "right",
             target + 0.055 * place_axis + [0, 0, 0.110],
@@ -418,7 +487,25 @@ class _Stage2:
         self.home()
         self.check_in_bin("obj_bar")
 
-    def check_in_bin(self, name):
+    def seat_parcel(self, rim, side):
+        """Nudge a raised edge inward above the rim, then withdraw vertically."""
+        self.step_name = "Step 4: Seat parcel"
+        self.grip("right", 0)
+        for distance, height in (
+            (0.18, 0.23),
+            (0.172, 0.085),
+            (0.110, 0.085),
+            (0.110, 0.18),
+        ):
+            self.move(
+                "right",
+                rim + [0, side * distance, height],
+                ru.quat_from_z_down(),
+                steps=200,
+            )
+        self.home()
+
+    def check_in_bin(self, name, allow_reseat=False):
         self.step_name = "Check " + name
         detections = self.observe([name, "bin_container"], in_bin=True)
         item = detections[name]
@@ -426,10 +513,33 @@ class _Stage2:
         relative = R.from_euler("z", -float(container.get("yaw", 0))).apply(
             item["pos"] - container["pos"]
         )
+        # A tilted label shifts toward the elevated edge in the top-depth
+        # measurement. Only attempt the correction inside the bin footprint.
         if (
-            abs(relative[0]) > 0.18
-            or abs(relative[1]) > 0.13
-            or not -0.065 < relative[2] < 0.06
+            allow_reseat
+            and name == "obj_bigbox"
+            and not item["is_flipped"]
+            and abs(relative[0]) < 0.045
+            and 0.028 < abs(relative[1]) < 0.108
+            and 0.014 < relative[2] < 0.095
+        ):
+            self.seat_parcel(container["pos"], np.sign(relative[1]))
+            return self.check_in_bin(name)
+        # The final measurement must agree with the expected floor height
+        # and leave room for the object's footprint, not just its center.
+        expected_z = -0.025 if name == "obj_bar" else -0.005
+        limit = {
+            "obj_bar": (0.171, 0.070),
+            "obj_cylinder": (0.166, 0.116),
+            "obj_bigbox": (0.114, 0.028),
+        }[name]
+        wrong_slot = (name == "obj_bar" and relative[0] <= 0) or (
+            name == "obj_cylinder" and relative[0] >= 0
+        )
+        if (
+            wrong_slot
+            or np.any(np.abs(relative[:2]) > limit)
+            or abs(relative[2] - expected_z) > 0.027
         ):
             raise Stage2Failure(f"{name} is outside bin interior: {relative.tolist()}")
         return item
@@ -443,6 +553,9 @@ class _Stage2:
         self.move("left", np.array([-0.34, 0.2, 1.0]), q)
         x, y, _ = self.parcel()["pos"]
         # Use two perpendicular sweeps to separate the parcel from the lid and square it.
+        # A wide finger can catch the left bin wall during the first sweep.
+        if y + 0.165 > self.bin["pos"][1] - 0.18:
+            x = max(x - 0.04, min(x, self.bin["pos"][0] - 0.29))
         self.move("left", np.array([x, y + 0.165, 0.799]), q)
         self.move("left", np.array([x, -0.201, 0.799]), q, steps=540)
         self.move("left", np.array([x, -0.11, 0.93]), q)
@@ -454,34 +567,58 @@ class _Stage2:
             self.move("left", np.array([x, -0.11, 0.93]), q)
             self.move("left", np.array([-0.34, 0.2, 1.0]), q)
             x, y, _ = self.parcel()["pos"]
+        self.square_parcel(x, y)
+        x, y, _ = self.parcel()["pos"]
+        if x < -0.035 and y < -0.27:
+            # A protruding lid corner can stop the first lateral sweep.
+            # Clear it before trying again from the observed position.
+            self.center_lid()
+            self.step_name = "Step 4: Realign parcel"
+            x, y, _ = self.parcel()["pos"]
+            self.square_parcel(x, y)
+            x, y, _ = self.parcel()["pos"]
+        if abs(x) > 0.035 or y > -0.27:
+            raise Stage2Failure("Parcel outside the shared grasp corridor")
+
+    def square_parcel(self, x, y):
         q = ru.quat_from_z_down(0)
+        # Route around the left pedestal instead of crossing its singularity.
+        if x - 0.147 < -0.395:
+            self.move("left", np.array([-0.30, -0.16, 1.0]), q)
         self.move("left", np.array([x - 0.147, y, 1.0]), q)
         self.move("left", np.array([x - 0.147, y, 0.795]), q)
         self.move("left", np.array([-0.091, y, 0.795]), q, steps=530)
         self.move("left", np.array([-0.16, y, 0.96]), q)
         self.home()
-        if abs(self.parcel()["pos"][0]) > 0.035:
-            raise Stage2Failure("Parcel outside the shared grasp corridor")
 
     def bilateral(self):
-        names = set()
+        """Check the two opposing grippers using actual pad contacts only."""
+        arms = set()
         for contact in self.data.contact:
-            bodies = [
-                self.model.body(self.model.geom_bodyid[i]).name for i in contact.geom
-            ]
-            if "obj_bigbox" in bodies:
-                for b in bodies:
-                    if "_g_" in b:
-                        names.add(b.split("_")[0])
-        if names != set(self.arms):
-            raise Stage2Failure("Lost bilateral contact: " + str(names))
+            a, b = self.model.geom_bodyid[contact.geom]
+            if a == self.parcel_id:
+                other = b
+            elif b == self.parcel_id:
+                other = a
+            else:
+                continue
+            if other in self.pad_arms and contact.dist <= 0.001:
+                arms.add(self.pad_arms[other])
+                if len(arms) == 2:
+                    return
+        raise Stage2Failure(
+            f"{self.step_name}: missing pad contact on {sorted(self.arms.keys()-arms)}"
+        )
 
     def transport(self, o, flip):
         """Squeeze with opposing closed tips for roll, then regrasp vertically for transfer."""
         self.step_name = (
             "Step 4: Synchronous 180 degree flip" if flip else "Step 4: Dual carry"
         )
-        self.grip("both", 0 if flip else 1)
+        # The back edge approaches the upper camera crop for distant bins.
+        # Provide extra reach and a firmer squeeze to limit pitch at full extension.
+        far_bin = not flip and self.bin["pos"][1] > 0.355
+        self.grip("both", 0 if flip else (0.4 if far_bin else 0.5))
         mo = Motion(self)
         # Select the elbow-up IK branch so both wrists clear the bench.
         seed = (
@@ -490,10 +627,10 @@ class _Stage2:
             else mo.q
         )
         p = o["pos"].copy()
-        if flip:
-            p[2] += 0.011
+        # Keep the load on the fingertip pads, below the spring links.
+        p[2] += 0.011 if flip else 0.022
         hover = p + [0, 0, 0.22]
-        width = 0.091 if flip else 0.085
+        width = 0.091 if flip else (0.083 if far_bin else 0.084)
         last = np.r_[hover, 0.112, 0.0]
 
         def segment(n, center, gap, angle=0, initial=None, grasp=False):
@@ -504,7 +641,11 @@ class _Stage2:
                 a = last + t * (target - last)
                 return mo.pair(a[:3], a[3], roll=a[4] if flip else None)
 
-            mo.line(n, waypoint, initial)
+            self.monitor_grip = grasp and last[3] == width
+            try:
+                mo.line(n, waypoint, initial)
+            finally:
+                self.monitor_grip = False
             last = target
             if grasp:
                 self.bilateral()
@@ -518,7 +659,9 @@ class _Stage2:
             segment(200, p, 0.112, np.pi)
             segment(380, hover, 0.112, np.pi)
         else:
-            drop = self.bin["pos"] + np.array([0.002, 0.002, 0.105])
+            drop = self.bin["pos"] + np.array(
+                [0.002, 0.014 if far_bin else 0.010, 0.081]
+            )
             segment(870, drop + [0, 0, 0.095], width, grasp=True)
             segment(290, drop, width, grasp=True)
             segment(130, drop, 0.118)
@@ -537,8 +680,6 @@ class _Stage2:
             raise Stage2Failure("Parcel still inverted after retry")
         self.bin = self.observe(["bin_container"])["bin_container"]
         self.transport(o, False)
-        if self.check_in_bin("obj_bigbox")["is_flipped"]:
-            raise Stage2Failure("Inverted parcel in bin")
 
     def bigbox(self):
         self.arrange()
@@ -570,7 +711,10 @@ def run_stage2(
         controller.cylinder()
         controller.bar()
         controller.bigbox()
-        for name in ("obj_cylinder", "obj_bar", "obj_bigbox"):
+        result = controller.check_in_bin("obj_bigbox", allow_reseat=True)
+        if result["is_flipped"]:
+            raise Stage2Failure("Inverted parcel in bin")
+        for name in ("obj_cylinder", "obj_bar"):
             controller.check_in_bin(name)
 
         return (

@@ -21,41 +21,135 @@ from stage2_flip import load_checkpoint, run_stage2
 
 
 class AuditLogger(ru.CSVStepLogger):
-    """Observe the physical handover and roll independently of controller flags."""
+    """Check contacts at every physics step, separately from CSV downsampling."""
 
     def __init__(self, model):
         super().__init__(model, log_every=10)
-        self.handover = False
-        self.sideways = False
-        self.lifted = False
+        self.zone = model.site("zone_handover").id
+        self.bar = model.body("obj_bar").id
+        self.box = model.body("obj_bigbox").id
+        self.pads = {
+            model.body(f"{arm}_g_{finger}_pad").id: 1 << (2 * j + k)
+            for j, arm in enumerate(("left", "right"))
+            for k, finger in enumerate(("left", "right"))
+        }
+        self.reseated = False
+        self.stage = 0
+        self.overlap = self.max_overlap = 0
         self.peak_z = 0.0
+        self.bar_lost = False
+        self.carry_frames = 0
+        self.carry_gaps = 0
+        self.flip_frames = 0
+        self.flip_gaps = 0
+        self.sideways = False
+        self.start_normal = None
+        self.rotation_degrees = 0.0
+        self.axis_drift = 0.0
+
+    def pad_mask(self, data, body):
+        mask = 0
+        for contact in data.contact:
+            if contact.dist > 0.001:
+                continue
+            a, b = self.model.geom_bodyid[contact.geom]
+            if a == body:
+                mask |= self.pads.get(b, 0)
+            elif b == body:
+                mask |= self.pads.get(a, 0)
+        return mask
 
     def log(self, data, step_name, target_pos, uncertainty="NONE"):
         super().log(data, step_name, target_pos, uncertainty)
-        if self._counter % self.log_every or not step_name.startswith(
-            ("Step 3", "Step 4")
-        ):
+        if step_name.startswith("Step 3"):
+            if data.xpos[self.bar, 2] < ru.TABLE_Z + 0.18:
+                return
+            mask = self.pad_mask(data, self.bar)
+            if self.stage == 0 and mask == 3:
+                self.stage = 1
+            near_zone = (
+                np.linalg.norm(data.xpos[self.bar, :2] - data.site_xpos[self.zone, :2])
+                < 0.06
+            )
+            if self.stage in (1, 2) and near_zone and mask == 15:
+                self.overlap += 1
+                self.max_overlap = max(self.max_overlap, self.overlap)
+                if self.overlap * self.model.opt.timestep >= 0.04:
+                    self.stage = 2
+            else:
+                self.overlap = 0
+            if self.stage == 2 and mask == 12:
+                self.stage = 3
+            if mask == 0 and self.stage in (1, 2):
+                self.bar_lost = True
             return
-        name = "obj_bar" if step_name.startswith("Step 3") else "obj_bigbox"
-        pos, q = ru.get_body_pose(self.model, data, name)
-        if pos[2] < ru.TABLE_Z + 0.15:
+        if step_name == "Step 4: Seat parcel":
+            self.reseated = True
+        if not step_name.startswith("Step 4"):
             return
-        arms = set()
-        for contact in data.contact:
-            bodies = [
-                self.model.body(self.model.geom_bodyid[g]).name for g in contact.geom
-            ]
-            if name in bodies:
-                arms.update(b.split("_")[0] for b in bodies if "_g_" in b)
-        if arms != {"left", "right"}:
+        z = float(data.xpos[self.box, 2])
+        if z < ru.TABLE_Z + 0.18:
             return
-        if name == "obj_bar":
-            self.handover = True
-        else:
-            self.peak_z = max(self.peak_z, float(pos[2]))
-            self.lifted = True
-            if abs(Rotation.from_quat(q[[1, 2, 3, 0]]).as_matrix()[2, 2]) < 0.15:
+        self.peak_z = max(self.peak_z, z)
+        mask = self.pad_mask(data, self.box)
+        both = bool(mask & 3 and mask & 12)
+        if "Dual carry" in step_name:
+            self.carry_frames += 1
+            self.carry_gaps += int(not both)
+        if "180 degree flip" not in step_name:
+            return
+        self.flip_frames += 1
+        self.flip_gaps += int(not both)
+        if not both:
+            return
+        rot = data.xmat[self.box].reshape(3, 3)
+        normal = rot[:, 2]
+        if self.start_normal is None and normal[2] < -0.94:
+            self.start_normal = normal.copy()
+            self.start_axis = rot[:, 1].copy()
+        if self.start_normal is not None:
+            self.axis_drift = max(
+                self.axis_drift,
+                float(
+                    np.degrees(np.arccos(np.clip(self.start_axis @ rot[:, 1], -1, 1)))
+                ),
+            )
+            if abs(normal[2]) < 0.15:
                 self.sideways = True
+            if self.sideways and normal[2] > 0.94:
+                angle = float(
+                    np.degrees(np.arccos(np.clip(self.start_normal @ normal, -1, 1)))
+                )
+                self.rotation_degrees = max(self.rotation_degrees, angle)
+
+    def audit(self, needs_flip):
+        handover = self.stage == 3 and not self.bar_lost
+        carry = self.carry_frames > 0 and self.carry_gaps == 0
+        flip = (
+            (
+                self.rotation_degrees >= 165
+                and self.axis_drift <= 15
+                and self.flip_gaps == 0
+            )
+            if needs_flip
+            else self.flip_frames == 0
+        )
+        return handover and carry and flip, {
+            "reseat_attempted": self.reseated,
+            "left_both_right_in_order": handover,
+            "bar_overlap_ms": round(
+                self.max_overlap * self.model.opt.timestep * 1000, 1
+            ),
+            "peak_parcel_z_m": self.peak_z,
+            "flip_required": bool(needs_flip),
+            "flip_sideways": self.sideways,
+            "peak_normal_rotation_deg": round(self.rotation_degrees, 3),
+            "max_roll_axis_drift_deg": round(self.axis_drift, 3),
+            "flip_steps": self.flip_frames,
+            "flip_steps_missing_pad_contact": self.flip_gaps,
+            "carry_steps": self.carry_frames,
+            "carry_steps_missing_pad_contact": self.carry_gaps,
+        }
 
 
 def evaluate(model, data):
@@ -69,7 +163,9 @@ def evaluate(model, data):
         relative = inverse.apply(position - bin_position)
         local_rotation = inverse * orientation
         if name == "obj_cylinder":
-            extent = np.array([0.03, 0.03, 0.04])
+            # Support function of a cylinder projected onto each bin axis.
+            axis = local_rotation.as_matrix()[:, 2]
+            extent = 0.04 * np.abs(axis) + 0.03 * np.sqrt(np.maximum(0.0, 1 - axis**2))
         else:
             size = [0.08, 0.02, 0.02] if name == "obj_bar" else [0.12, 0.08, 0.04]
             extent = np.abs(local_rotation.as_matrix()) @ size
@@ -88,7 +184,10 @@ def evaluate(model, data):
             "contained": contained,
             "upright": upright,
         }
-        passed &= contained and (name != "obj_bigbox" or upright)
+        passed &= contained and (name == "obj_bar" or upright)
+        if name == "obj_bigbox":
+            # Require a seated parcel; a raised edge can keep the lid from closing.
+            passed &= abs(relative[2] + 0.005) < 0.008
         if name == "obj_cylinder":
             passed &= relative[0] < 0
         if name == "obj_bar":
@@ -99,17 +198,26 @@ def evaluate(model, data):
         error = float(np.max(np.abs(data.qpos[ids["qpos_adrs"]] - home)))
         home_errors[arm] = error
         passed &= error < 0.10
-    lid_position, _ = ru.get_body_pose(model, data, "obj_lid")
+    lid_position, lid_q = ru.get_body_pose(model, data, "obj_lid")
     lid_error = float(
         np.linalg.norm(
             lid_position[:2] - ru.get_site_pos(model, data, "zone_handover")[:2]
         )
     )
-    passed &= lid_error < 0.08
+    lid_upright = bool(Rotation.from_quat(lid_q[[1, 2, 3, 0]]).as_matrix()[2, 2] > 0.96)
+    bin_upright = bool(inverse.as_matrix()[2, 2] > 0.99)
+    passed &= (
+        lid_error < 0.08
+        and lid_upright
+        and bin_upright
+        and abs(lid_position[2] - ru.TABLE_Z - 0.0075) < 0.01
+    )
     return bool(passed), {
         "objects": objects,
         "home_max_joint_error_rad": home_errors,
         "lid_handover_error_m": lid_error,
+        "bin_upright": bin_upright,
+        "lid_upright": lid_upright,
     }
 
 
@@ -120,6 +228,13 @@ def main():
     parser.add_argument("--mode", choices=["reset", "seam", "both"], default="both")
     parser.add_argument("--checkpoint", type=Path, default=Path("s1_end.npy"))
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/stage2"))
+    parser.add_argument(
+        "--seeds", type=int, nargs="+", help="Ordered seeds, overrides --trials"
+    )
+    parser.add_argument("--snapshot", type=Path, default=Path("s2_end.npy"))
+    parser.add_argument(
+        "--summary-only", action="store_true", help="Skip per-step CSV export"
+    )
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("--trials must be positive")
@@ -130,8 +245,7 @@ def main():
     seam_snapshot = None
     modes = ["reset", "seam"] if args.mode == "both" else [args.mode]
     for mode in modes:
-        for trial in range(args.trials):
-            seed = 101 * (trial + 1)
+        for seed in args.seeds or [101 * (i + 1) for i in range(args.trials)]:
             if mode == "reset":
                 reset_info = ru.reset_for_stage(
                     model, data, 2, seed=seed, return_info=True
@@ -143,6 +257,16 @@ def main():
             initial_z = float(
                 Rotation.from_quat(initial_q[[1, 2, 3, 0]]).as_matrix()[2, 2]
             )
+            # Diagnostic only. Report pre-existing intersections without resampling.
+            initial_overlap = max(
+                [0.0]
+                + [
+                    -float(c.dist)
+                    for c in data.contact
+                    if set(model.geom_bodyid[c.geom])
+                    == {model.body("obj_bar").id, model.body("bin_container").id}
+                ]
+            )
             logger = AuditLogger(model)
             started = time.perf_counter()
             ok, message = run_stage2(
@@ -153,18 +277,13 @@ def main():
                 ru.fallback_perceive,
             )
             passed, metrics = evaluate(model, data)
-            metrics["airborne_dual_contacts"] = {
-                "bar": logger.handover,
-                "parcel": logger.lifted,
-                "parcel_sideways": logger.sideways,
-                "peak_parcel_z_m": logger.peak_z,
-            }
-            passed = (
-                passed
-                and logger.handover
-                and logger.lifted
-                and (initial_z > 0 or logger.sideways)
-            )
+            actions_passed, metrics["motion"] = logger.audit(initial_z < 0)
+            passed = bool(passed and actions_passed)
+            metrics["initial_bar_bin_penetration_mm"] = round(initial_overlap * 1000, 2)
+            if ok and not passed:
+                message = "Independent verification failed: " + (
+                    "motion" if not actions_passed else "final geometry"
+                )
             row = {
                 "initial_parcel_z_alignment": initial_z,
                 "mode": mode,
@@ -179,7 +298,8 @@ def main():
                 "metrics": metrics,
             }
             results.append(row)
-            logger.save_csv(out / f"{mode}_{seed}.csv")
+            if not args.summary_only:
+                logger.save_csv(out / f"{mode}_{seed}.csv")
             (out / "verification.json").write_text(
                 json.dumps(
                     {"enable_noise": not args.clean, "trials": results},
@@ -199,7 +319,7 @@ def main():
                     )
     all_passed = all(row["success"] for row in results)
     if all_passed and seam_snapshot is not None:
-        np.save("s2_end.npy", seam_snapshot)
+        np.save(args.snapshot, seam_snapshot)
     print(f"Passed {sum(row['success'] for row in results)}/{len(results)}", flush=True)
     raise SystemExit(0 if all_passed else 1)
 
