@@ -1,0 +1,26 @@
+source,mode,seed,noise,passed,push_target,disturbance_s,alarm,delay_ms,regrasp,lift_mm,dual_contact_s,xy_error_mm,sim_s,failed_checks,message
+reset,full,101,True,True,obj_cylinder,0.5,True,20.0,True,51.74,3.868,2.43,35.918,,SUCCESS: sealed bin delivered
+reset,full,202,True,True,obj_cylinder,0.5,True,18.0,True,51.78,3.598,6.15,36.266,,SUCCESS: sealed bin delivered
+reset,full,303,True,True,obj_cylinder,0.5,True,28.0,True,51.76,3.556,6.91,40.964,,SUCCESS: sealed bin delivered
+reset,full,404,True,True,obj_cylinder,0.5,True,22.0,True,51.76,3.59,6.37,41.26,,SUCCESS: sealed bin delivered
+reset,full,505,True,True,obj_cylinder,0.5,True,22.0,True,51.77,3.756,0.79,35.88,,SUCCESS: sealed bin delivered
+seam,clean,101,True,True,obj_bar,0.0,False,,False,51.77,3.13,1.09,28.858,,SUCCESS: sealed bin delivered
+seam,clean,202,True,True,obj_bar,0.0,False,,False,51.77,3.13,1.45,28.858,,SUCCESS: sealed bin delivered
+seam,clean,303,True,True,obj_bar,0.0,False,,False,51.77,3.128,2.6,28.596,,SUCCESS: sealed bin delivered
+seam,clean,404,True,True,obj_bar,0.0,False,,False,51.77,3.13,1.35,28.858,,SUCCESS: sealed bin delivered
+seam,clean,505,True,True,obj_bar,0.0,False,,False,51.78,3.128,2.26,28.856,,SUCCESS: sealed bin delivered
+seam,full,101,True,True,obj_bar,0.5,True,26.0,True,51.84,3.9,1.25,36.368,,SUCCESS: sealed bin delivered
+seam,full,202,True,True,obj_bar,0.5,True,24.0,True,51.77,3.634,8.14,36.102,,SUCCESS: sealed bin delivered
+seam,full,303,True,True,obj_bar,0.5,True,22.0,True,51.77,3.618,7.53,35.826,,SUCCESS: sealed bin delivered
+seam,full,404,True,True,obj_bar,0.5,True,26.0,True,51.77,3.634,7.26,36.102,,SUCCESS: sealed bin delivered
+seam,full,505,True,True,obj_bar,0.5,True,24.0,True,51.78,3.74,0.62,36.208,,SUCCESS: sealed bin delivered
+seam,no_recovery,101,True,False,obj_bar,0.5,True,26.0,False,51.77,2.29,55.76,25.902,"controller,shipped",Step 7: Contact lost: Lost wall contact during transport
+seam,no_recovery,202,True,False,obj_bar,0.5,True,24.0,False,51.77,1.288,337.43,24.922,"controller,shipped,lid",Step 7: Contact lost: Lost wall contact during transport
+seam,no_recovery,303,True,False,obj_bar,0.5,True,22.0,False,51.77,1.046,445.87,24.324,"controller,shipped,lid",Step 7: Contact lost: Lost wall contact during transport
+seam,no_recovery,404,True,False,obj_bar,0.5,True,26.0,False,51.77,1.214,377.08,24.82,"controller,shipped,lid",Step 7: Contact lost: Lost wall contact during transport
+seam,no_recovery,505,True,False,obj_bar,0.5,True,24.0,False,51.78,2.13,83.77,25.762,"controller,shipped",Step 7: Contact lost: Lost wall contact during transport
+seam,threshold,101,True,True,obj_bar,0.5,True,42.0,True,51.77,3.916,1.97,36.384,,SUCCESS: sealed bin delivered
+seam,threshold,202,True,True,obj_bar,0.5,True,40.0,True,51.77,3.636,5.8,36.104,,SUCCESS: sealed bin delivered
+seam,threshold,303,True,True,obj_bar,0.5,True,38.0,True,51.77,3.616,7.74,35.826,,SUCCESS: sealed bin delivered
+seam,threshold,404,True,True,obj_bar,0.5,True,34.0,True,51.77,3.63,7.81,36.098,,SUCCESS: sealed bin delivered
+seam,threshold,505,True,True,obj_bar,0.5,True,40.0,True,51.78,3.756,0.58,36.224,,SUCCESS: sealed bin delivered

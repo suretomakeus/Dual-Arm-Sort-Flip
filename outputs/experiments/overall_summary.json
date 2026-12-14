@@ -1,0 +1,569 @@
+{
+  "project": "AIR5058 Dual-Arm Sort & Flip - Member 4 final assembly",
+  "generated_at": "2026-12-13T17:45:43Z",
+  "host": {
+    "platform": "Windows-11-10.0.26100-SP0",
+    "python": "3.13.18",
+    "numpy": "2.5.5",
+    "mujoco": "4.1.0"
+  },
+  "output_root": "outputs\\experiments",
+  "seeds": [
+    101,
+    202,
+    303,
+    404,
+    505,
+    606,
+    707,
+    808,
+    909,
+    1010
+  ],
+  "base_config": {
+    "enable_noise": true,
+    "enable_filter": true,
+    "enable_drop": true,
+    "enable_recovery": true,
+    "use_ml_slip": true
+  },
+  "suite_configs": {
+    "full": {
+      "enable_noise": true,
+      "enable_filter": true,
+      "enable_drop": true,
+      "enable_recovery": true,
+      "use_ml_slip": true
+    },
+    "ablation_a_filter": {
+      "enable_noise": true,
+      "enable_filter": false,
+      "enable_drop": true,
+      "enable_recovery": true,
+      "use_ml_slip": true
+    },
+    "ablation_b_recovery": {
+      "enable_noise": true,
+      "enable_filter": true,
+      "enable_drop": true,
+      "enable_recovery": false,
+      "use_ml_slip": true
+    },
+    "comparison_c_threshold": {
+      "enable_noise": true,
+      "enable_filter": true,
+      "enable_drop": true,
+      "enable_recovery": true,
+      "use_ml_slip": false
+    }
+  },
+  "perception": "vision_model.perceive_objects",
+  "suites": {
+    "full": {
+      "suite": "full",
+      "label": "Full system (CNN perception + Kalman filter + ML slip recovery)",
+      "config": {
+        "enable_noise": true,
+        "enable_filter": true,
+        "enable_drop": true,
+        "enable_recovery": true,
+        "use_ml_slip": true
+      },
+      "perception": "vision_model.perceive_objects",
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "pipeline_successes": 10,
+      "pipeline_success_rate": 1.0,
+      "gt_successes": 10,
+      "gt_success_rate": 1.0,
+      "stage_success": {
+        "stage1": 10,
+        "stage2": 10,
+        "stage3": 10
+      },
+      "failure_stage_counts": {},
+      "mean_wall_s": 17.2722,
+      "mean_sim_s": 105.2562,
+      "mean_stage_wall_s": {
+        "stage1": 3.5001,
+        "stage2": 8.4123,
+        "stage3": 5.1936
+      },
+      "mean_lid_place_err_mm": 49.879,
+      "mean_bin_xy_err_mm": 4.86,
+      "slip": {
+        "enabled_trials": 10,
+        "alarm_count": 10,
+        "regrasp_count": 10,
+        "counts": {
+          "TP": 10,
+          "FN": 0,
+          "FP": 0,
+          "N/A": 0
+        },
+        "detection_accuracy": 1.0,
+        "mean_alarm_delay_ms": 22.0,
+        "recovery_successes": 10,
+        "recovery_success_rate": 1.0
+      }
+    },
+    "ablation_a_filter": {
+      "suite": "ablation_a_filter",
+      "label": "Ablation A: no visual filter (enable_filter=False)",
+      "config": {
+        "enable_noise": true,
+        "enable_filter": false,
+        "enable_drop": true,
+        "enable_recovery": true,
+        "use_ml_slip": true
+      },
+      "perception": "vision_model.perceive_objects",
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "pipeline_successes": 0,
+      "pipeline_success_rate": 0.0,
+      "gt_successes": 0,
+      "gt_success_rate": 0.0,
+      "stage_success": {
+        "stage1": 0,
+        "stage2": 0,
+        "stage3": 0
+      },
+      "failure_stage_counts": {
+        "stage1": 10
+      },
+      "mean_wall_s": 1.8839,
+      "mean_sim_s": 3.6,
+      "mean_stage_wall_s": {
+        "stage1": 1.7729,
+        "stage2": null,
+        "stage3": null
+      },
+      "mean_lid_place_err_mm": null,
+      "mean_bin_xy_err_mm": 711.811,
+      "slip": {
+        "enabled_trials": 10,
+        "alarm_count": 0,
+        "regrasp_count": 0,
+        "counts": {
+          "TP": 0,
+          "FN": 0,
+          "FP": 0,
+          "N/A": 10
+        },
+        "detection_accuracy": null,
+        "mean_alarm_delay_ms": null,
+        "recovery_successes": 0,
+        "recovery_success_rate": null
+      }
+    },
+    "ablation_b_recovery": {
+      "suite": "ablation_b_recovery",
+      "label": "Ablation B: no slip recovery (enable_recovery=False)",
+      "config": {
+        "enable_noise": true,
+        "enable_filter": true,
+        "enable_drop": true,
+        "enable_recovery": false,
+        "use_ml_slip": true
+      },
+      "perception": "vision_model.perceive_objects",
+      "trials": 10,
+      "successes": 0,
+      "success_rate": 0.0,
+      "pipeline_successes": 0,
+      "pipeline_success_rate": 0.0,
+      "gt_successes": 0,
+      "gt_success_rate": 0.0,
+      "stage_success": {
+        "stage1": 10,
+        "stage2": 10,
+        "stage3": 0
+      },
+      "failure_stage_counts": {
+        "stage3": 10
+      },
+      "mean_wall_s": 15.5667,
+      "mean_sim_s": 94.2822,
+      "mean_stage_wall_s": {
+        "stage1": 3.4114,
+        "stage2": 8.4514,
+        "stage3": 3.5848
+      },
+      "mean_lid_place_err_mm": 49.879,
+      "mean_bin_xy_err_mm": 265.416,
+      "slip": {
+        "enabled_trials": 10,
+        "alarm_count": 10,
+        "regrasp_count": 0,
+        "counts": {
+          "TP": 10,
+          "FN": 0,
+          "FP": 0,
+          "N/A": 0
+        },
+        "detection_accuracy": 1.0,
+        "mean_alarm_delay_ms": 22.0,
+        "recovery_successes": 0,
+        "recovery_success_rate": 0.0
+      }
+    },
+    "comparison_c_threshold": {
+      "suite": "comparison_c_threshold",
+      "label": "Comparison C: fixed-threshold slip detector (use_ml_slip=False)",
+      "config": {
+        "enable_noise": true,
+        "enable_filter": true,
+        "enable_drop": true,
+        "enable_recovery": true,
+        "use_ml_slip": false
+      },
+      "perception": "vision_model.perceive_objects",
+      "trials": 10,
+      "successes": 10,
+      "success_rate": 1.0,
+      "pipeline_successes": 10,
+      "pipeline_success_rate": 1.0,
+      "gt_successes": 10,
+      "gt_success_rate": 1.0,
+      "stage_success": {
+        "stage1": 10,
+        "stage2": 10,
+        "stage3": 10
+      },
+      "failure_stage_counts": {},
+      "mean_wall_s": 15.502,
+      "mean_sim_s": 105.2726,
+      "mean_stage_wall_s": {
+        "stage1": 3.3361,
+        "stage2": 7.7682,
+        "stage3": 4.3029
+      },
+      "mean_lid_place_err_mm": 49.879,
+      "mean_bin_xy_err_mm": 3.957,
+      "slip": {
+        "enabled_trials": 10,
+        "alarm_count": 10,
+        "regrasp_count": 10,
+        "counts": {
+          "TP": 10,
+          "FN": 0,
+          "FP": 0,
+          "N/A": 0
+        },
+        "detection_accuracy": 1.0,
+        "mean_alarm_delay_ms": 46.0,
+        "recovery_successes": 10,
+        "recovery_success_rate": 1.0
+      }
+    }
+  },
+  "comparison_c": {
+    "ml_suite": "full",
+    "threshold_suite": "comparison_c_threshold",
+    "ml": {
+      "detection_accuracy": 1.0,
+      "recovery_success_rate": 1.0,
+      "mean_alarm_delay_ms": 22.0,
+      "counts": {
+        "TP": 10,
+        "FN": 0,
+        "FP": 0,
+        "N/A": 0
+      }
+    },
+    "threshold": {
+      "detection_accuracy": 1.0,
+      "recovery_success_rate": 1.0,
+      "mean_alarm_delay_ms": 46.0,
+      "counts": {
+        "TP": 10,
+        "FN": 0,
+        "FP": 0,
+        "N/A": 0
+      }
+    },
+    "delta_threshold_minus_ml": {
+      "detection_accuracy": 0.0,
+      "recovery_success_rate": 0.0
+    },
+    "paired_trials": [
+      {
+        "seed": 101,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 24.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 32.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 202,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 22.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 38.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 303,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 24.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 32.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 404,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 22.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 30.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 505,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 26.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 170.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 606,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 18.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 26.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 707,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 20.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 28.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 808,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 22.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 30.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 909,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 20.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 36.0,
+          "recovery_success": true,
+          "success": true
+        }
+      },
+      {
+        "seed": 1010,
+        "ml": {
+          "detection": "TP",
+          "alarm_delay_ms": 22.0,
+          "recovery_success": true,
+          "success": true
+        },
+        "threshold": {
+          "detection": "TP",
+          "alarm_delay_ms": 38.0,
+          "recovery_success": true,
+          "success": true
+        }
+      }
+    ]
+  },
+  "vision": {
+    "weights": "weights\\vision.pth",
+    "architecture": "TinyProposalCNN (5-channel RGB + proposal mask + height, multi-task)",
+    "training": {
+      "n_train": 11395,
+      "n_val": 1560,
+      "epochs": 30,
+      "val_acc": 0.9942307692307693,
+      "val_obj_acc": 0.9923664122137404,
+      "val_flip_acc": 0.9957446808510638,
+      "val_top_acc": 0.9779474130619169
+    },
+    "params": 217944,
+    "weight_bytes": 889341,
+    "runtime_eval": {
+      "n_scenes": 40,
+      "detection_rate": {
+        "obj_lid": 1.0,
+        "obj_cylinder": 0.9722,
+        "obj_bar": 1.0,
+        "obj_bigbox": 1.0,
+        "bin_container": 0.5
+      },
+      "pos_error_m": {
+        "obj_lid": {
+          "mean": 0.00115,
+          "p95": 0.0019,
+          "max": 0.0025
+        },
+        "obj_cylinder": {
+          "mean": 0.00167,
+          "p95": 0.00195,
+          "max": 0.002
+        },
+        "obj_bar": {
+          "mean": 0.00248,
+          "p95": 0.00659,
+          "max": 0.01122
+        },
+        "obj_bigbox": {
+          "mean": 0.00922,
+          "p95": 0.0165,
+          "max": 0.03022
+        },
+        "bin_container": {
+          "mean": 0.00187,
+          "p95": 0.00258,
+          "max": 0.00262
+        }
+      },
+      "flip_accuracy": 1.0,
+      "top_accuracy": 0.95
+    }
+  },
+  "slip_classifier": {
+    "path": "outputs\\slip\\training.json",
+    "total": 180,
+    "train": 150,
+    "test": 30,
+    "held_out_scene": 42,
+    "positives": 90,
+    "label_order": [
+      "normal",
+      "slip"
+    ],
+    "ml": [
+      [
+        15,
+        0
+      ],
+      [
+        0,
+        15
+      ]
+    ],
+    "threshold": [
+      [
+        15,
+        0
+      ],
+      [
+        4,
+        11
+      ]
+    ]
+  },
+  "videos": [
+    {
+      "suite": "full",
+      "seed": 101,
+      "path": "outputs\\experiments\\videos\\full_seed101_end_to_end.mp4",
+      "fps": 20,
+      "speed": 1.0,
+      "frames": 2012,
+      "duration_s": 100.6,
+      "codec": "H.264 (yuv420p)"
+    },
+    {
+      "suite": "ablation_a_filter",
+      "seed": 101,
+      "path": "outputs\\experiments\\videos\\failure_ablation_a_no_filter_seed101.mp4",
+      "fps": 20,
+      "speed": 1.0,
+      "frames": 119,
+      "duration_s": 5.95,
+      "codec": "H.264 (yuv420p)"
+    },
+    {
+      "suite": "ablation_b_recovery",
+      "seed": 101,
+      "path": "outputs\\experiments\\videos\\failure_ablation_b_no_recovery_seed101.mp4",
+      "fps": 20,
+      "speed": 1.0,
+      "frames": 1804,
+      "duration_s": 90.2,
+      "codec": "H.264 (yuv420p)"
+    }
+  ],
+  "notes": [
+    "Success requires all three stages to pass and the independent ground-truth final-state check to pass.",
+    "trajectory.csv files use the frozen 13-column manual header.",
+    "Videos are recorded from demo_cam at 20 fps on a simulation-time grid; 1x speed is drawn on every frame.",
+    "GT object poses are read only after each trial, for evaluation; controllers only use perceive_objects()."
+  ]
+}

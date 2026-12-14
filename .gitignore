@@ -22,3 +22,12 @@ MUJOCO_LOG.TXT
 .idea/
 .DS_Store
 Thumbs.db
+
+vision_dataset.npz
+*.zip
+__pycache__/
+*.pyc
+_scratch_*.py
+outputs/_smoke_all/
+outputs/_smoke_video/
+outputs/_probe/

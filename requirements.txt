@@ -1,0 +1,21 @@
+# AIR5058 Dual-Arm Sort & Flip - frozen runtime dependencies (Member 4 final package)
+# Tested with CPython 3.13.18 on Windows 11, CPU only.
+#
+# CPU-only PyTorch wheel: keep the extra index line so `pip install -r
+# requirements.txt` resolves torch==2.15.0+cpu on a clean machine.  If you
+# already have a CUDA build of torch 2.15.0, you may drop the first two lines.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+
+mujoco==4.1.0
+numpy==2.5.5
+scipy==1.18.1
+opencv-python==5.1.0.95
+mink==1.4.0
+daqp==0.12.0
+qpsolvers==4.13.0
+pillow==13.0.0
+matplotlib==3.11.2
+scikit-learn==1.10.0
+imageio==2.37.2
+imageio-ffmpeg==0.6.0

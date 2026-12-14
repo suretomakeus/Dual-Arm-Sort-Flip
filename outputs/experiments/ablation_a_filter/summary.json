@@ -1,0 +1,51 @@
+{
+  "suite": "ablation_a_filter",
+  "label": "Ablation A: no visual filter (enable_filter=False)",
+  "config": {
+    "enable_noise": true,
+    "enable_filter": false,
+    "enable_drop": true,
+    "enable_recovery": true,
+    "use_ml_slip": true
+  },
+  "perception": "vision_model.perceive_objects",
+  "trials": 10,
+  "successes": 0,
+  "success_rate": 0.0,
+  "pipeline_successes": 0,
+  "pipeline_success_rate": 0.0,
+  "gt_successes": 0,
+  "gt_success_rate": 0.0,
+  "stage_success": {
+    "stage1": 0,
+    "stage2": 0,
+    "stage3": 0
+  },
+  "failure_stage_counts": {
+    "stage1": 10
+  },
+  "mean_wall_s": 1.8839,
+  "mean_sim_s": 3.6,
+  "mean_stage_wall_s": {
+    "stage1": 1.7729,
+    "stage2": null,
+    "stage3": null
+  },
+  "mean_lid_place_err_mm": null,
+  "mean_bin_xy_err_mm": 711.811,
+  "slip": {
+    "enabled_trials": 10,
+    "alarm_count": 0,
+    "regrasp_count": 0,
+    "counts": {
+      "TP": 0,
+      "FN": 0,
+      "FP": 0,
+      "N/A": 10
+    },
+    "detection_accuracy": null,
+    "mean_alarm_delay_ms": null,
+    "recovery_successes": 0,
+    "recovery_success_rate": null
+  }
+}

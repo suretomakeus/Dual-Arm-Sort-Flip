@@ -1,0 +1,49 @@
+{
+  "suite": "full",
+  "label": "Full system (CNN perception + Kalman filter + ML slip recovery)",
+  "config": {
+    "enable_noise": true,
+    "enable_filter": true,
+    "enable_drop": true,
+    "enable_recovery": true,
+    "use_ml_slip": true
+  },
+  "perception": "vision_model.perceive_objects",
+  "trials": 10,
+  "successes": 10,
+  "success_rate": 1.0,
+  "pipeline_successes": 10,
+  "pipeline_success_rate": 1.0,
+  "gt_successes": 10,
+  "gt_success_rate": 1.0,
+  "stage_success": {
+    "stage1": 10,
+    "stage2": 10,
+    "stage3": 10
+  },
+  "failure_stage_counts": {},
+  "mean_wall_s": 17.2722,
+  "mean_sim_s": 105.2562,
+  "mean_stage_wall_s": {
+    "stage1": 3.5001,
+    "stage2": 8.4123,
+    "stage3": 5.1936
+  },
+  "mean_lid_place_err_mm": 49.879,
+  "mean_bin_xy_err_mm": 4.86,
+  "slip": {
+    "enabled_trials": 10,
+    "alarm_count": 10,
+    "regrasp_count": 10,
+    "counts": {
+      "TP": 10,
+      "FN": 0,
+      "FP": 0,
+      "N/A": 0
+    },
+    "detection_accuracy": 1.0,
+    "mean_alarm_delay_ms": 22.0,
+    "recovery_successes": 10,
+    "recovery_success_rate": 1.0
+  }
+}
