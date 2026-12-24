@@ -204,3 +204,30 @@ contact between `left_*` and `right_*` robot bodies at every physics step and
 | Stage 2 `s1_end.npy` seam seed 101 | **PASS**, zero arm–arm contacts |
 | Stage 3 reset seeds 101, 202 | **2/2 PASS**, zero arm–arm contacts |
 | `tools/test_member2.py` | 5/5 tests OK |
+
+## 9. Runtime motion-control collision safety layer
+
+In addition to the geometric Step 3 handover fix, the shared motion-control
+stack now contains a runtime arm–arm safety layer:
+
+* `member1_base_stage1/robot_utils.py` provides `arm_arm_contacts(model, data)`
+  (and `format_arm_arm_contacts`) to detect contacts between `left_*` and
+  `right_*` robot bodies at any physics step. The root-level compatibility copy
+  `robot_utils.py` is kept in sync.
+* `move_arm()` and `move_dual_arms()` monitor the live state after each physics
+  step and abort (returning failure) if the motion starts contact-free and a new
+  arm–arm contact appears.
+* `stage2_flip.Motion.run()` (used by both Stage 2 and Stage 3) performs:
+  1. **Preflight planning check** — the planned joint trajectory is sampled in a
+     scratch `MjData` and rejected with `Stage2Failure` *before any actuator
+     command is sent* if a left–right arm contact would occur;
+  2. **Runtime contact monitor** — the live physics state is checked every step
+     and an unexpected contact aborts the motion immediately.
+  Homing/retracting motions and states that already start in contact are exempt
+  so the controller can always recover to the home configuration.
+
+Negative-control check: commanding both end-effectors to the same point is
+blocked during preflight with `Collision guard blocked planned arm-arm contact`
+and `sim time` remains unchanged (no colliding step executed). Positive checks:
+Stage 2 reset seeds 101/202, Stage 3 reset seeds 101/202, and the full CNN
+pipeline smoke test (seed 101) all pass with zero arm–arm contacts.

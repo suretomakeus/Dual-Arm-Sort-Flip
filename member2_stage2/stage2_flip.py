@@ -89,6 +89,37 @@ class Motion:
             references = CubicSpline(np.linspace(0, 1, len(path)), references)(a)
         pos = traj(a)
         vel = traj(a, 1) * (6 * t * (1 - t) / (n * m.opt.timestep))[:, None, None]
+
+        # Motion-control safety layer:
+        # (1) preflight the planned joint trajectory in a scratch MjData and
+        #     reject any path that would bring left/right arms into contact,
+        # (2) monitor the live physics state at every step and abort on any
+        #     unexpected arm-arm contact (tracking error or disturbance).
+        # Homing/retraction and already-contacting states are exempt so the
+        # controller can always recover to the safe home configuration.
+        homing = bool(getattr(self.c, "homing", False))
+        started_in_contact = bool(ru.arm_arm_contacts(m, d))
+        guard_active = not homing and not started_in_contact
+        if guard_active:
+            checker = getattr(self, "_collision_check", None)
+            if checker is None:
+                checker = mujoco.MjData(m)
+                self._collision_check = checker
+            sample_indices = np.unique(
+                np.linspace(0, len(pos) - 1, min(len(pos), 64)).astype(int)
+            )
+            for idx in sample_indices:
+                checker.qpos[:] = d.qpos[:]
+                for j, i in enumerate(self.ids):
+                    checker.qpos[i["qpos_adrs"]] = pos[idx, j]
+                mujoco.mj_forward(m, checker)
+                hits = ru.arm_arm_contacts(m, checker)
+                if hits:
+                    raise Stage2Failure(
+                        "Collision guard blocked planned arm-arm contact during "
+                        f"{self.c.step_name}: {ru.format_arm_arm_contacts(hits)}"
+                    )
+
         for k in range(n + settle):
             h = min(k, n - 1)
             for j, i in enumerate(self.ids):
@@ -101,6 +132,13 @@ class Motion:
                 )
                 d.ctrl[i["act_ids"]] = ctrl
             mujoco.mj_step(m, d)
+            if guard_active:
+                hits = ru.arm_arm_contacts(m, d)
+                if hits:
+                    raise Stage2Failure(
+                        f"Collision guard stopped {self.c.step_name}: "
+                        f"{ru.format_arm_arm_contacts(hits)}"
+                    )
             if self.c.monitor_grip:
                 self.c.bilateral()
             if self.c.logger is not None:
@@ -306,16 +344,21 @@ class _Stage2:
         raise Stage2Failure(f"Missing detections: {names}")
 
     def home(self):
-        ru.go_home(
-            self.model,
-            self.data,
-            steps=420,
-            logger=self.logger,
-            step_name=self.step_name,
-        )
-        # Settle the last small joint errors after the shared home routine.
-        mo = Motion(self)
-        mo.run(130, [np.array([ru.HOME_QPOS_LEFT, ru.HOME_QPOS_RIGHT])] * 2, 40)
+        previous_homing = getattr(self, "homing", False)
+        self.homing = True
+        try:
+            ru.go_home(
+                self.model,
+                self.data,
+                steps=420,
+                logger=self.logger,
+                step_name=self.step_name,
+            )
+            # Settle the last small joint errors after the shared home routine.
+            mo = Motion(self)
+            mo.run(130, [np.array([ru.HOME_QPOS_LEFT, ru.HOME_QPOS_RIGHT])] * 2, 40)
+        finally:
+            self.homing = previous_homing
 
     def move(self, arm, position, quat=None, steps=320):
         mo = Motion(self)

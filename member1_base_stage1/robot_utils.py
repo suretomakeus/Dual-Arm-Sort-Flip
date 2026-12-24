@@ -170,6 +170,70 @@ def _arm_ids(model: mujoco.MjModel, arm: str) -> dict[str, Any]:
     }
 
 
+_ARM_BODY_SETS_CACHE: dict[int, tuple[frozenset[int], frozenset[int]]] = {}
+
+
+def _robot_arm_body_sets(model: mujoco.MjModel) -> tuple[frozenset[int], frozenset[int]]:
+    """Cache body ids belonging to the left_* and right_* robot arms."""
+    key = id(model)
+    cached = _ARM_BODY_SETS_CACHE.get(key)
+    if cached is not None:
+        return cached
+    left: set[int] = set()
+    right: set[int] = set()
+    for bid in range(model.nbody):
+        name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, bid) or ""
+        if name.startswith("left_"):
+            left.add(bid)
+        elif name.startswith("right_"):
+            right.add(bid)
+    cached = (frozenset(left), frozenset(right))
+    _ARM_BODY_SETS_CACHE[key] = cached
+    return cached
+
+
+def arm_arm_contacts(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    dist_threshold: float = 0.001,
+) -> list[tuple[str, str, float]]:
+    """Return active contacts between left_* and right_* robot bodies.
+
+    Each item is ``(body1_name, body2_name, signed_distance)``.  A negative
+    distance indicates penetration; the default threshold also catches
+    near-contact within 1 mm.  Object contacts are ignored.
+    """
+    left_bodies, right_bodies = _robot_arm_body_sets(model)
+    hits: list[tuple[str, str, float]] = []
+    if not left_bodies or not right_bodies:
+        return hits
+    for contact in data.contact:
+        if float(contact.dist) > dist_threshold:
+            continue
+        b1 = int(model.geom_bodyid[contact.geom1])
+        b2 = int(model.geom_bodyid[contact.geom2])
+        if not (
+            (b1 in left_bodies and b2 in right_bodies)
+            or (b1 in right_bodies and b2 in left_bodies)
+        ):
+            continue
+        n1 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b1) or f"body{b1}"
+        n2 = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, b2) or f"body{b2}"
+        hits.append((n1, n2, float(contact.dist)))
+    return hits
+
+
+def format_arm_arm_contacts(hits: list[tuple[str, str, float]]) -> str:
+    """Compact human-readable summary of arm-arm contacts for diagnostics."""
+    if not hits:
+        return "none"
+    worst = min(h[2] for h in hits)
+    pairs = sorted({tuple(sorted((h[0], h[1]))) for h in hits})
+    preview = ", ".join(f"{a}/{b}" for a, b in pairs[:3])
+    suffix = f" (+{len(pairs) - 3} more pairs)" if len(pairs) > 3 else ""
+    return f"{len(hits)} contact(s), max_penetration={max(0.0, -worst) * 1000.0:.2f} mm [{preview}{suffix}]"
+
+
 def _write_arm_ctrl_with_gravity_comp(
     data: mujoco.MjData, ids: dict[str, Any], q_cmd: np.ndarray
 ) -> None:
@@ -679,6 +743,10 @@ def move_arm(
     total_steps = ramp_steps + max(0, int(settle_steps))
     q_cmd = np.array([data.qpos[a] for a in ids["qpos_adrs"]], dtype=float)
     goal_ik_locked = False
+    # Runtime arm-arm safety monitor.  If the move starts contact-free and a
+    # contact appears, abort immediately instead of continuing the trajectory.
+    guard_contacts = not bool(arm_arm_contacts(model, data))
+    collision_aborted = False
 
     for i in range(total_steps):
         alpha = 0.5 * (1.0 - np.cos(np.pi * ((i + 1) / ramp_steps))) if i < ramp_steps else 1.0
@@ -705,6 +773,9 @@ def move_arm(
 
         mujoco.mj_step(model, data)
         _call_logger(logger, data, step_name, p_goal, uncertainty)
+        if guard_contacts and arm_arm_contacts(model, data):
+            collision_aborted = True
+            break
 
         if i >= ramp_steps:
             p_err = float(np.linalg.norm(data.site_xpos[ids["site_id"]] - p_goal))
@@ -717,7 +788,10 @@ def move_arm(
                 break
 
     final_err = float(np.linalg.norm(data.site_xpos[ids["site_id"]] - p_goal))
-    return final_err < max(pos_tol * 2.5, 0.015), final_err
+    return (
+        final_err < max(pos_tol * 2.5, 0.015) and not collision_aborted,
+        final_err,
+    )
 
 
 def move_dual_arms(
@@ -770,6 +844,8 @@ def move_dual_arms(
     q_l = np.array([data.qpos[a] for a in ids_l["qpos_adrs"]], dtype=float)
     q_r = np.array([data.qpos[a] for a in ids_r["qpos_adrs"]], dtype=float)
     goal_ik_locked = False
+    guard_contacts = not bool(arm_arm_contacts(model, data))
+    collision_aborted = False
 
     for i in range(total_steps):
         alpha = 0.5 * (1.0 - np.cos(np.pi * ((i + 1) / ramp_steps))) if i < ramp_steps else 1.0
@@ -807,6 +883,9 @@ def move_dual_arms(
 
         mujoco.mj_step(model, data)
         _call_logger(logger, data, step_name, mid_goal, uncertainty)
+        if guard_contacts and arm_arm_contacts(model, data):
+            collision_aborted = True
+            break
 
         if i >= ramp_steps:
             err_l = float(np.linalg.norm(data.site_xpos[ids_l["site_id"]] - p_goal_l))
@@ -816,7 +895,11 @@ def move_dual_arms(
 
     final_l = float(np.linalg.norm(data.site_xpos[ids_l["site_id"]] - p_goal_l))
     final_r = float(np.linalg.norm(data.site_xpos[ids_r["site_id"]] - p_goal_r))
-    ok = (final_l < max(pos_tol * 2.5, 0.015)) and (final_r < max(pos_tol * 2.5, 0.015))
+    ok = (
+        (final_l < max(pos_tol * 2.5, 0.015))
+        and (final_r < max(pos_tol * 2.5, 0.015))
+        and not collision_aborted
+    )
     return ok, (final_l, final_r)
 
 
