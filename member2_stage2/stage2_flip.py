@@ -466,10 +466,15 @@ class _Stage2:
         bar = self.observe(["obj_bar"])["obj_bar"]
         direction = -1 if bar["pos"][1] < 0.25 else 1
         self.pick("left", "obj_bar", offset=-0.055 * direction, initial=bar)
-        # Present the bar along a consistent axis, including skewed initial poses.
-        yaw = np.pi / 2
+        # Present the bar along world X, with the donor end on the left side
+        # and the receiver end on the right side.  A Y-aligned presentation
+        # (yaw = pi/2) placed both wrists in the same central corridor and the
+        # right wrist links collided with the left gripper during transfer.
+        yaw = 0.0 if direction > 0 else np.pi
         left_quat = ru.quat_from_z_down(yaw)
         center = ru.get_site_pos(self.model, self.data, "zone_handover") + [0, 0, 0.36]
+        # With the yaw chosen above, direction * [cos(yaw), sin(yaw)] is +X:
+        # the left arm always keeps the left end and the right arm the right end.
         axis = direction * np.array([np.cos(yaw), np.sin(yaw), 0.0])
         left_point = center - 0.055 * axis + [0, 0, 0.006]
         right_point = center + 0.055 * axis + [0, 0, 0.004]

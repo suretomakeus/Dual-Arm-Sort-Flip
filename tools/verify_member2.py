@@ -47,6 +47,9 @@ class AuditLogger(ru.CSVStepLogger):
         self.start_normal = None
         self.rotation_degrees = 0.0
         self.axis_drift = 0.0
+        self.arm_contact_steps = 0
+        self.arm_contact_max_penetration = 0.0
+        self.arm_contact_pairs: dict[str, int] = {}
 
     def pad_mask(self, data, body):
         mask = 0
@@ -62,6 +65,26 @@ class AuditLogger(ru.CSVStepLogger):
 
     def log(self, data, step_name, target_pos, uncertainty="NONE"):
         super().log(data, step_name, target_pos, uncertainty)
+        arm_hit = False
+        for contact in data.contact:
+            if contact.dist > 0.001:
+                continue
+            a, b = self.model.geom_bodyid[contact.geom]
+            na = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_BODY, int(a)) or ""
+            nb = mujoco.mj_id2name(self.model, mujoco.mjtObj.mjOBJ_BODY, int(b)) or ""
+            if not (
+                (na.startswith("left_") and nb.startswith("right_"))
+                or (nb.startswith("left_") and na.startswith("right_"))
+            ):
+                continue
+            arm_hit = True
+            self.arm_contact_max_penetration = max(
+                self.arm_contact_max_penetration, max(0.0, -float(contact.dist))
+            )
+            pair = "|".join(sorted((na, nb)))
+            self.arm_contact_pairs[pair] = self.arm_contact_pairs.get(pair, 0) + 1
+        if arm_hit:
+            self.arm_contact_steps += 1
         if step_name.startswith("Step 3"):
             if data.xpos[self.bar, 2] < ru.TABLE_Z + 0.18:
                 return
@@ -135,9 +158,18 @@ class AuditLogger(ru.CSVStepLogger):
             if needs_flip
             else self.flip_frames == 0
         )
-        return handover and carry and flip, {
+        collisions_free = self.arm_contact_steps == 0
+        return handover and carry and flip and collisions_free, {
             "reseat_attempted": self.reseated,
             "left_both_right_in_order": handover,
+            "arm_arm_collision_free": collisions_free,
+            "arm_arm_contact_steps": self.arm_contact_steps,
+            "arm_arm_max_penetration_mm": round(
+                self.arm_contact_max_penetration * 1000.0, 2
+            ),
+            "arm_arm_contact_pairs": dict(
+                sorted(self.arm_contact_pairs.items(), key=lambda kv: -kv[1])
+            ),
             "bar_overlap_ms": round(
                 self.max_overlap * self.model.opt.timestep * 1000, 1
             ),

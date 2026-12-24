@@ -161,3 +161,46 @@ delivered Member 5 file.
 
 No member stage contract, function signature, CSV column, seed, threshold or
 metric definition was changed during the reorganisation.
+
+## 8. Post-delivery fix — Step 3 aerial handover arm–arm collision
+
+**Symptom.** During the Stage 2 Step 3 left→right aerial bar handover, the two
+robot arms touched in the central shared workspace. A physics-step audit on
+the original code recorded arm–arm contacts on seeds 101 and 202 (120 and 62
+contact steps, maximum penetration 4.94 mm and 5.38 mm); the colliding pairs
+were the left gripper coupler/driver against the right wrist links and right
+gripper spring/coupler links.
+
+**Cause.** `stage2_flip.py::_Stage2.bar()` presented the bar along world Y
+(`yaw = pi/2`). The two grasp points were only 11 cm apart along Y, so both
+wrists entered the same central corridor while the right arm descended and the
+left arm withdrew.
+
+**Fix (`member2_stage2/stage2_flip.py`).** Present the bar along world X with
+the donor end always on the left and the receiver end always on the right:
+
+```python
+yaw = 0.0 if direction > 0 else np.pi
+axis = direction * np.array([np.cos(yaw), np.sin(yaw), 0.0])  # always +X
+left_point = center - 0.055 * axis + [0, 0, 0.006]
+right_point = center + 0.055 * axis + [0, 0, 0.004]
+```
+
+The right arm then rotates the bar to the existing bin placement yaw using the
+unchanged `place()` path. The 5.5 cm grasp offset and placement geometry are
+preserved, so bin placement and `s2_end.npy` seam checks are unchanged.
+
+**Regression guard (`tools/verify_member2.py`).** `AuditLogger` now counts any
+contact between `left_*` and `right_*` robot bodies at every physics step and
+`audit()` requires zero arm–arm contacts, reporting
+`arm_arm_collision_free`, `arm_arm_contact_steps`,
+`arm_arm_max_penetration_mm`, and `arm_arm_contact_pairs`.
+
+**Verification (fallback RGB-D perception, noise + filter enabled).**
+
+| Check | Result |
+|---|---|
+| Stage 2 reset seeds 101, 202, 303, 404, 505 | **5/5 PASS**, `arm_arm_contact_steps = 0`, max penetration 0.0 mm |
+| Stage 2 `s1_end.npy` seam seed 101 | **PASS**, zero arm–arm contacts |
+| Stage 3 reset seeds 101, 202 | **2/2 PASS**, zero arm–arm contacts |
+| `tools/test_member2.py` | 5/5 tests OK |
