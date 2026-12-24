@@ -1,4 +1,8 @@
-# AIR5058 Dual-Arm Sort & Flip — Member 4 Final Package
+# AIR5058 Dual-Arm Sort & Flip — Group 15 Final Submission
+
+**Group 15 members:** Ye Li (226040474), Zihao Liu (225010003), Zichen Lu (226040483), Junhao Li (226040572), Mingyu Gao (226040601).
+
+The final report is included as `Final_Report.pdf` (LaTeX source in `report/Final_Report.tex`). The code package also includes the collision-free Step 3 aerial handover fix and its regression check in `tools/verify_member2.py`.
 
 Integrated, CPU-only reproduction of the complete logistics pipeline: **overhead
 RGB-D perception → lid removal → cylinder/bar sorting with aerial handover →

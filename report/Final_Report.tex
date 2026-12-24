@@ -1,0 +1,202 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[top=0.72in,bottom=0.72in,left=0.78in,right=0.78in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{deepblue}{RGB}{20,55,120}
+
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-2.2ex \@plus -0.5ex \@minus -.2ex}{1.0ex \@plus .2ex}{\large\bfseries\color{deepblue}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-1.6ex \@plus -0.4ex \@minus -.2ex}{0.6ex \@plus .2ex}{\normalsize\bfseries\color{deepblue}}}
+\makeatother
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\captionsetup{font=small,labelfont=bf}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries\color{deepblue} Dual-Arm Robotic Sorting, Flipping, and Packing with\\[2pt]
+Robust RGB-D Perception and Learned Slip Recovery}\\[5pt]
+{\normalsize AIR5058 Final Project Report --- Group 15}\\[4pt]
+{\small Ye Li (226040474)\quad Zihao Liu (225010003)\quad Zichen Lu (226040483)\quad Junhao Li (226040572)\quad Mingyu Gao (226040601)}
+\end{center}
+
+\vspace{-2pt}
+\section*{Abstract}
+This report presents an autonomous dual-arm logistics workstation implemented in MuJoCo, comprising two 6-DoF UR5e manipulators equipped with Robotiq 2F-85 grippers and a fixed overhead RGB-D camera. The system executes a seven-stage manipulation pipeline without access to simulator ground truth during control: lid removal, cylinder and bar sorting, an aerial left-to-right bar handover, a bimanual $180^\circ$ flip of a 1.8 kg carton, compliant push-alignment, asymmetric lid closing, and synchronized dual-arm shipping with slip detection and closed-loop recovery. A lightweight 217,944-parameter convolutional neural network, combined with depth back-projection, estimates object poses under 2--3 cm depth noise and 1.0--1.5 s camera blackouts, while a 3D Kalman filter bridges observation dropouts. A random-forest classifier detects a 75\% friction reduction during shipping and triggers safe set-down, visual re-localization, and regrasp. Across ten paired seeds, the complete system attains a 10/10 success rate, whereas removing either the filter or the recovery mechanism reduces success to 0/10. In addition, a wrist--wrist collision in the aerial handover is identified and resolved geometrically, reducing maximum contact penetration from 5.38 mm to zero.
+
+\noindent\textbf{Keywords:} dual-arm manipulation; RGB-D perception; Kalman filtering; slip detection; MuJoCo; robotic logistics.
+
+\section{Introduction}
+Robotic order fulfillment increasingly involves objects that are too large, too heavy, or too awkward to be handled reliably by a single manipulator. Such tasks motivate dual-arm systems that combine coordinated grasping, bimanual reorientation, and transport under imperfect sensing. The AIR5058 project defines a representative logistics benchmark consisting of seven sequential manipulation actions, four of which require bimanual coordination, subject to two physical disturbances: degraded RGB-D observations and an abrupt loss of friction during transport.
+
+This work addresses the complete pipeline within a single reproducible physics simulation. The main contributions are summarized as follows. First, a dual-UR5e workstation with textured objects, an overhead RGB-D camera, and a shared inverse-kinematics and control stack is constructed with three reproducible stage checkpoints. Second, a robust perception and control pipeline is developed for all seven steps, including Kalman-filtered lid removal, cylinder and bar placement, aerial handover, $180^\circ$ bimanual flipping, compliant alignment, lid closure, and slip-resilient shipping. Third, a compact multi-task CNN is trained for object class, flip state, and topmost-object recognition, and a random-forest slip detector is integrated with a closed-loop recovery policy. Fourth, a handover collision observed in the original implementation is analyzed and eliminated through a geometry-aware reorientation of the transferred bar. Finally, the system is evaluated in four controlled suites over ten paired seeds, including two ablations and a fixed-threshold baseline.
+
+\section{Related Work}
+\subsection{Bimanual Manipulation}
+Dual-arm manipulation extends single-arm control with redundancy, coordinated grasping, and in-hand reorientation, but introduces collision constraints and synchronization requirements \cite{siciliano}. Model-based differential inverse kinematics with quadratic programming is commonly adopted for real-time Cartesian control of redundant manipulators \cite{mink}, and impedance-based formulations provide a principled basis for compliant interaction \cite{hogan}. The present work follows this model-based control paradigm and enforces explicit geometric separation during bimanual transfer.
+
+\subsection{Robust Perception and State Estimation}
+Learning-based perception has enabled end-to-end visuomotor control from raw images \cite{levine}; however, compact supervised models remain attractive for structured manipulation scenes where object categories and poses are known. In the presence of sensor dropouts and heavy depth noise, recursive Bayesian filtering provides a simple and effective mechanism for temporal fusion. The Kalman filter \cite{kalman} is used in this work to maintain a stable target estimate during injected camera blackouts and depth perturbations.
+
+\subsection{Slip Detection and Recovery}
+Threshold-based contact monitoring is widely used in grasping, but its sensitivity depends strongly on the operating point. Ensemble methods such as random forests \cite{rf} can exploit multiple correlated signals from joint torques, fingertip widths, and end-effector motion within short temporal windows. We compare a learned random-forest detector with a fixed gripper-width threshold under an identical disturbance schedule.
+
+\section{System Architecture and Problem Formulation}
+\subsection{Workstation and Objects}
+The simulated workstation (Fig.~\ref{fig:scene}) consists of two UR5e manipulators mounted at $x=\pm 0.54$ m, yielding an inter-base distance of 1.08 m and a shared central workspace. Each manipulator is fitted with a Robotiq 2F-85 gripper. An overhead RGB-D camera \texttt{overhead\_cam} ($640\times480$, $fovy=56^\circ$) is mounted on a gantry at 1.20 m above the tabletop ($z=1.95$ m). Five movable rigid bodies are present: a $40\times30\times1.5$ cm lid with a red handle (0.25 kg), a $\varnothing 6\times8$ cm cylinder (0.25 kg), a $16\times4\times4$ cm bar (0.30 kg), a $24\times16\times8$ cm carton with a top orientation label (1.80 kg), and a $30\times30\times12$ cm hollow tote with 1.5 cm walls (0.50 kg). Surface friction is set to high values with elliptic friction cones to support stable grasping.
+
+\subsection{Control and Perception Interfaces}
+Cartesian motion is generated by \texttt{mink} QP-based differential inverse kinematics with frame, posture, and damping tasks, supplemented by a damped least-squares fallback and gravity feedforward based on \texttt{qfrc\_bias}. A 13-column CSV logger records each control step. Three reset checkpoints initialize Stage~1 (random poses, stack order, and 50\% inverted carton probability), Stage~2 (lid parked at the handover zone and other objects perturbed by $\pm5$ cm), and Stage~3 (objects skewed inside the tote and lid waiting at the handover zone).
+
+To prevent information leakage, every control target is obtained exclusively through \texttt{perceive\_fn(rgb, depth, cam\_info)}. Simulator body poses are read only after a trial for independent evaluation. The perception module uses a 217,944-parameter, 5-channel, $48\times48$ multi-task CNN trained from scratch on 12,955 automatically labeled crops collected from 500 randomized scenes (11,395 training and 1,560 validation samples). The network predicts object class, inverted state, and topmost-object membership; metric object poses are subsequently recovered by back-projecting top-surface masks through the calibrated camera model. Validation accuracy is 99.2\% for object classification, 99.6\% for flip-state prediction, and 97.8\% for topmost classification (Fig.~\ref{fig:vision}). Mean pose errors over 40 held-out scenes are 1.15 mm (lid), 1.67 mm (cylinder), 2.48 mm (bar), 9.22 mm (carton), and 1.87 mm (tote).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.74\linewidth]{../outputs/scene_demo.png}
+\caption{Dual-arm workstation with two UR5e manipulators, Robotiq 2F-85 grippers, overhead camera gantry, tote, lid, and parcels.}
+\label{fig:scene}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.60\linewidth]{../outputs/vision/training_curves.png}
+\caption{Training curves of the lightweight multi-task CNN for object class, flip state, and topmost-object prediction.}
+\label{fig:vision}
+\end{figure}
+
+\section{Methodology}
+\subsection{Stage 1: Robust Perception and Lid Removal}
+Disturbance~1 injects Gaussian depth noise ($\sigma_{\text{pix}}=2.0$ cm, $\sigma_{\text{frame}}=2.6$ cm), pixel registration jitter ($\sigma_{xy}=3.5$ px), and a Bernoulli-triggered 1.0--1.5 s full camera blackout. A 3D constant-position Kalman filter with 12 cm innovation gating fuses noisy observations, while handle orientation is averaged on the circle. During a blackout, the measurement update is omitted and the converged estimate is propagated forward. Using the filtered pose, the left arm aligns its jaws perpendicular to the 2.4 cm handle, lifts the lid along a portal trajectory to \texttt{zone\_handover}, lowers it flat, and returns to the home configuration. The final placement applies a +5 cm offset along X to avoid the parked carton; Stage~2 subsequently re-centers the lid when necessary.
+
+\subsection{Stage 2: Sorting, Collision-Free Aerial Handover, and Bimanual Flipping}
+The right manipulator first places the cylinder in the left compartment of the tote, translating the empty tote when additional clearance is required for the donor gripper. For the bar, the left arm grasps one end and presents it at the central handover zone 0.36 m above the tabletop.
+
+\textbf{Handover collision analysis and resolution.} In the original design, the bar was presented along the world Y-axis ($\text{yaw}=\pi/2$), which placed the two grasp points only 11 cm apart along Y and forced both wrists into the same central corridor. A physics-step contact audit on seeds 101 and 202 recorded 120 and 62 arm--arm contact steps with maximum penetrations of 4.94 mm and 5.38 mm, respectively. The observed contact pairs involved the left gripper coupler and driver against the right wrist links, as well as right gripper spring and coupler links against the left gripper.
+
+To eliminate this interference, the bar is instead presented along the world X-axis. Let $d\in\{-1,+1\}$ denote the selected grasp direction. The handover yaw is chosen as
+\begin{equation}
+\text{yaw} =
+\begin{cases}
+0, & d=+1,\\
+\pi, & d=-1,
+\end{cases}
+\qquad
+\text{axis} = d\,[\cos(\text{yaw}), \sin(\text{yaw})] = (+1,0).
+\end{equation}
+The donor and receiver targets are then defined as
+\begin{equation}
+p_L = c - 0.055\,\text{axis}, \qquad p_R = c + 0.055\,\text{axis},
+\end{equation}
+where $c$ is the handover center. Consequently, the left arm always retains the left end of the bar and the right arm always approaches the right end, eliminating the shared wrist corridor. The 5.5 cm grasp offset and the subsequent placement transform remain unchanged. After two-pad contact is confirmed on the receiver, the donor releases and withdraws, and the right arm rotates the bar into the right compartment of the tote.
+
+For the 1.8 kg carton, two perpendicular sweeps first align the object on the table. If the carton is inverted, both arms clamp its opposing sides with closed-tip contact, lift it, and execute a synchronized $180^\circ$ roll about a horizontal axis using symmetric inverse-kinematics seeds that keep both elbows clear of the tabletop. Pad contact is verified at every physics step; the carton is then seated, re-observed, and carried upright into the tote. The lid is re-centered after parcel placement to prepare Stage~3.
+
+\subsection{Stage 3: Compliant Alignment, Lid Closure, and Slip-Resilient Shipping}
+\textbf{Compliant alignment.} The right gripper pushes a skewed item toward the nearest end wall while the contact normal force is exponentially smoothed. Motion terminates when the smoothed force exceeds 22 N for the cylinder or 35 N for the bar, or when an instantaneous contact force exceeds 65 N. A 125 mm minimum gripper-separation guard aborts unsafe dual-arm configurations.
+
+\textbf{Asymmetric lid closure.} The left gripper adopts a tilted pose to brace the tote wall under load, while the right arm grasps the lid handle, lifts, rotates, and lowers the lid onto the rim. Both wall contact and handle grasp are verified prior to release.
+
+\textbf{Dual-arm shipping with slip recovery.} Both arms tilt inward by $16^\circ$ and squeeze the tote walls, maintaining a constant inter-target spacing under a common time law toward \texttt{zone\_shipping}. To emulate slip, the pad friction coefficient is reduced to 25\% of its nominal value for 0.5 s at a random time $t\sim U(0.2T,0.8T)$. A four-step sensor window provides five features: gripper-width range, joint-torque range, left--right torque-difference range, relative fingertip-speed peak, and vertical-speed peak. These features are classified by a 32-tree random forest with maximum depth 5 and minimum leaf size 2. Two consecutive positive windows trigger an alarm. When recovery is enabled, the controller brakes horizontal transport, lowers the tote safely, releases, retreats, re-localizes the tote visually, and performs one regrasp and carry. The baseline replaces the classifier with a fixed gripper-width threshold of 0.10 mm. On the held-out 30-window test split, the random forest achieves 30/30 correct predictions (100\% accuracy and recall), whereas the threshold baseline achieves 26/30 (86.7\% accuracy and 73.3\% recall).
+
+\section{Experimental Setup}
+All experiments use the ten fixed seeds 101--1010 and the trained CNN as the sole perception source. The four suites are: (i) the full system, with CNN perception, Kalman filtering, and learned slip detection with recovery enabled; (ii) Ablation~A, with the visual filter disabled; (iii) Ablation~B, with slip recovery disabled; and (iv) Comparison~C, in which the fixed-threshold detector replaces the random forest. Success is defined strictly: all three stages must pass and an independent ground-truth final-state check must confirm that the tote is located in the shipping zone, the lid is closed and upright, and all three cargo items are upright and contained. Slip-detection true positives are alarms occurring at or after the friction-drop onset; alarms before onset are false positives, and missing alarms are false negatives. Trials terminating before Stage~3 are reported as not applicable rather than false negatives.
+
+\section{Results and Discussion}
+\begin{table}[h]
+\centering
+\small
+\caption{End-to-end results over ten paired seeds. The full system uses CNN perception, Kalman filtering, and learned slip recovery; A disables filtering, B disables recovery, and C uses the fixed-threshold detector.}
+\label{tab:results}
+\begin{tabularx}{\linewidth}{lccccc}
+\toprule
+Suite & Success & Stage 1/2/3 & Mean sim (s) & Alarm delay (ms) & Recovery \\
+\midrule
+Full system & 10/10 (100\%) & 10/10/10 & 105.3 & 22.0 & 100\% \\
+Ablation A: no filter & 0/10 (0\%) & 0/0/0 & 3.6 & n/a & n/a \\
+Ablation B: no recovery & 0/10 (0\%) & 10/10/0 & 94.3 & 22.0 & 0\% \\
+Comparison C: threshold & 10/10 (100\%) & 10/10/10 & 105.3 & 46.0 & 100\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:results} reports the principal results. The complete system succeeds in 10/10 trials, with a mean final tote XY error of 4.9 mm, a mean slip-alarm delay of 22 ms, and 10/10 successful recoveries. The ten scenes include six starts with the lid on the tote and four with the lid on the carton, as well as seven inverted and three upright cartons.
+
+\textbf{Ablation analysis.} Ablation~A fails in Stage~1 on all ten seeds. Without filtering, the injected 1.0--1.5 s blackout removes all visual observations and the lid target is lost; the mean failure occurs at 3.6 s of simulated time. Ablation~B detects every slip (10/10 true positives, 22 ms mean delay) but cannot recover; the cargo is lost during shipping and the tote remains on the table, resulting in a mean final XY error of 235.5 mm.
+
+\textbf{Comparison with the threshold baseline.} Comparison~C also succeeds in 10/10 trials because the friction-drop protocol is scripted, but the fixed threshold reacts more slowly (46 ms versus 22 ms), including a 170 ms outlier on seed 505 compared with 26 ms for the learned detector. The held-out classifier evaluation provides a clearer distinction between the two detectors (30/30 versus 26/30).
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{../outputs/stage1_perception_annotated.png}
+\caption{Overhead RGB-D detections.}
+\end{subfigure}
+\hfill
+\begin{subfigure}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{../outputs/stage1_kalman_plot.png}
+\caption{Kalman filtering under noise and blackout.}
+\end{subfigure}
+\caption{Stage~1 perception and filtering evidence: annotated detections and the estimated trajectory during injected depth noise and camera blackout.}
+\label{fig:stage1}
+\end{figure}
+
+\textbf{Handover collision verification.} Following the reorientation of the bar along the X-axis, Stage~2 verification on reset seeds 101, 202, 303, 404, and 505 passes 5/5 with zero left--right arm contacts and 0.0 mm maximum penetration. The \texttt{s1\_end.npy} seam trial also passes with zero contacts, and Stage~3 reset seeds 101 and 202 exhibit no arm--arm contacts. A regression check has been incorporated into \texttt{tools/verify\_member2.py}, which fails if any \texttt{left\_*}/\texttt{right\_*} contact occurs during a physics step. The five Stage~2 unit tests continue to pass after the modification.
+
+\textbf{Perception robustness.} Runtime pose errors remain within grasp tolerances. The tote is visible only after lid removal, which explains its lower detection rate in Stage~1-only evaluation. Under noise and blackout, Stage~1 achieves 5/5 randomized successes with 0.1--0.5 cm placement error, whereas the filter-disabled ablation succeeds in 0/3 cases.
+
+\textbf{Limitations.} The evaluation is conducted exclusively in simulation. Tote localization relies on lid removal, carton pose error is dominated by the top-label region, and the scripted friction drop is also recovered by the fixed-threshold baseline; the advantage of the learned detector is most evident on held-out windows. Finally, the handover collision was resolved through task geometry rather than an online collision-avoidance layer; integrating a predictive safety filter for general dual-arm motions remains future work.
+
+\section{Conclusion}
+This work demonstrated a complete dual-arm sorting, flipping, packing, and shipping pipeline in a single reproducible MuJoCo workstation. By combining Kalman-filtered RGB-D perception, bimanual manipulation with collision-free aerial handover, and learned slip detection with closed-loop recovery, the system achieved 100\% success across ten seeds under combined visual and physical disturbances. The ablation and baseline studies quantify the contributions of filtering, recovery, and the learned slip classifier, while the handover analysis illustrates the importance of explicit geometric reasoning in dual-arm coordination.
+
+\clearpage
+\section*{Individual Contributions}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\linewidth}{l l c X}
+\toprule
+Member & Student ID & Contribution & Responsibility \\
+\midrule
+Ye Li & 226040474 & 20\% & Workstation modeling, shared IK and perception infrastructure, Stage~1 lid removal and Kalman filtering, handover collision fix integration \\
+Zihao Liu & 225010003 & 20\% & Stage~2 cylinder placement, aerial bar handover, dual-arm $180^\circ$ carton flip, placement verification \\
+Zichen Lu & 226040483 & 20\% & Stage~3 compliant alignment, lid closure, dual-arm shipping, slip classifier and closed-loop recovery \\
+Mingyu Gao & 226040601 & 20\% & Lightweight vision CNN, full-pipeline integration, four-suite experiments, HUD logger and packaging \\
+Junhao Li & 226040572 & 20\% & Logging and evaluation tooling, demonstration and report coordination, verification support \\
+\midrule
+\multicolumn{2}{l}{\textbf{Total}} & \textbf{100\%} & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{thebibliography}{9}
+\small
+\setlength{\itemsep}{0pt}
+\bibitem{siciliano} B. Siciliano and O. Khatib, Eds., \emph{Springer Handbook of Robotics}, 2nd ed. Springer, 2016.
+\bibitem{mujoco} E. Todorov, T. Erez, and Y. Tassa, ``MuJoCo: A physics engine for model-based control,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intelligent Robots and Systems (IROS)}, 2012, pp. 5026--5033.
+\bibitem{mink} K. Zakka et al., ``mink: MuJoCo inverse kinematics,'' open-source software, 2024.
+\bibitem{hogan} N. Hogan, ``Impedance control: An approach to manipulation: Part I---Theory,'' \emph{Journal of Dynamic Systems, Measurement, and Control}, vol. 107, no. 1, pp. 1--7, 1985.
+\bibitem{levine} S. Levine, C. Finn, T. Darrell, and P. Abbeel, ``End-to-end training of deep visuomotor policies,'' \emph{Journal of Machine Learning Research}, vol. 17, no. 39, pp. 1--40, 2016.
+\bibitem{kalman} R. E. Kalman, ``A new approach to linear filtering and prediction problems,'' \emph{Journal of Basic Engineering}, vol. 82, no. 1, pp. 35--45, 1960.
+\bibitem{rf} L. Breiman, ``Random forests,'' \emph{Machine Learning}, vol. 45, no. 1, pp. 5--32, 2001.
+\end{thebibliography}
+
+\end{document}
